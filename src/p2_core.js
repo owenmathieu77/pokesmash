@@ -131,21 +131,21 @@ function touchSet(action, down) {
   if (down && !keys[code]) pressed[code] = true;
   keys[code] = down;
 }
-function blank() { return { left:false, right:false, up:false, down:false, shield:false, atk:false, pJump:false, pDown:false, pAttack:false, pSpecial:false, pLeft:false, pRight:false, pGrab:false }; }
+function blank() { return { left:false, right:false, up:false, down:false, shield:false, atk:false, jmp:false, pJump:false, pDown:false, pAttack:false, pSpecial:false, pLeft:false, pRight:false, pGrab:false }; }
 const codesFor = (p, a) => ((SET.keys[p] && SET.keys[p][a]) || []).filter(Boolean).concat(['Pad' + p + a], p === 0 ? ['Touch_' + a] : []);
 function readInput(slots) {
   const inp = blank();
   for (const p of slots) {
     const h = a => codesFor(p, a).some(c => keys[c]), e = a => codesFor(p, a).some(c => pressed[c]);
     inp.left = inp.left || h('left'); inp.right = inp.right || h('right'); inp.up = inp.up || h('up'); inp.down = inp.down || h('down');
-    inp.shield = inp.shield || h('shield'); inp.atk = inp.atk || h('attack');
+    inp.shield = inp.shield || h('shield'); inp.atk = inp.atk || h('attack'); inp.jmp = inp.jmp || h('jump');
     inp.pJump = inp.pJump || e('jump'); inp.pDown = inp.pDown || e('down'); inp.pAttack = inp.pAttack || e('attack');
     inp.pSpecial = inp.pSpecial || e('special'); inp.pLeft = inp.pLeft || e('left'); inp.pRight = inp.pRight || e('right'); inp.pGrab = inp.pGrab || e('grab');
   }
   return inp;
 }
 const EDGES = ['pJump','pDown','pAttack','pSpecial','pLeft','pRight','pGrab'];
-const HELD = ['left','right','up','down','shield','atk'];
+const HELD = ['left','right','up','down','shield','atk','jmp'];
 function packInput(i) { let b = 0, k = 0; for (const n of HELD) { if (i[n]) b |= 1 << k; k++; } for (const n of EDGES) { if (i[n]) b |= 1 << k; k++; } return b; }
 function unpackInput(b) { const i = blank(); let k = 0; for (const n of HELD) { i[n] = !!(b & (1 << k)); k++; } for (const n of EDGES) { i[n] = !!(b & (1 << k)); k++; } return i; }
 function clearEdges(i) { for (const n of EDGES) i[n] = false; }
@@ -336,7 +336,7 @@ function makeFighter(idx, ch, kind, lvl, sp, x, y, stocks) {
     idx, ch, kind, lvl, sp, x, y, vx:0, vy:0, face:x < 0 ? 1 : -1, pct:0, stocks, maxStocks:stocks, state:'free', st:0,
     grounded:true, onSoft:false, plat:null, airJumps:ch.air, dropT:0, inv:1.2, move:null, mname:'', mt:0,
     hitSet:null, fired:false, usedRec:false, cds:{ nb:0, sb:0, db:0 }, hurtT:0, dead:0, fast:false, shield:100,
-    hidden:false, noShield:false, noSpecial:false, spdM:1, evoShift:0, team:-1, status:null, statusT:0, statusTick:0, charge:0, cm:1, atkHold:0, ledge:null, ledgeT:0, ledgeCd:0, baseCh:null, baseSp:null, evoPre:false, dmgM:1, ult:0, ultReady:false, ultDef:null, ultF:{}, buff:0, haste:0, barrier:0, star:0, held:null, uses:0, giant:0, regen:0, jumpB:0, coyote:0, frozen:0, shiny:false, buf:{}, holdT:0, holdTarget:null, heldBy:null, stunT:0, dodgeV:0, lastRe:0, teled:false, teleDir:null, ghost:0,
+    tal:talentsOf(ch), calm:0, comboN:0, comboT:0, mom:0, slowT:0, xj:false, focusT:0, still:0, hidden:false, noShield:false, noSpecial:false, spdM:1, evoShift:0, team:-1, status:null, statusT:0, statusTick:0, charge:0, cm:1, atkHold:0, ledge:null, ledgeT:0, ledgeCd:0, baseCh:null, baseSp:null, evoPre:false, dmgM:1, ult:0, ultReady:false, ultDef:null, ultF:{}, buff:0, haste:0, barrier:0, star:0, held:null, uses:0, giant:0, regen:0, jumpB:0, coyote:0, frozen:0, shiny:false, buf:{}, holdT:0, holdTarget:null, heldBy:null, stunT:0, dodgeV:0, lastRe:0, teled:false, teleDir:null, ghost:0,
     at:0, akey:'', ai:kind === 'cpu' ? { cool:.6, jc:0, react:.2, shT:0, hold:0 } : null, netIn:blank(), countered:false,
   };
 }
@@ -355,6 +355,8 @@ function launch(victim, att, dmg, base, gr, ang, dirSign, px, py, quiet) {
   let kb = (base + victim.pct * gr) * (100 / victim.ch.weight);
   if (victim.barrier > 0) kb *= .7;
   if (victim.giant > 0) kb *= .78;
+  if (hasT(victim, 'heavy')) kb *= .85;
+  victim.calm = 0; victim.focusT = 0;
   victim.frozen = 0;
   const r = ang * Math.PI / 180;
   let vx = Math.cos(r) * dirSign * kb, vy = -Math.sin(r) * kb;
@@ -390,6 +392,10 @@ function applyHit(victim, att, dmg, base, gr, ang, dirSign, px, py, spec) {
   if (att.buff > 0) dmg *= 1.35;
   if (att.giant > 0) dmg *= 1.2;
   if (att.dmgM && att.dmgM !== 1) dmg *= att.dmgM;
+  if (hasT(att, 'rage')) dmg *= 1 + Math.min(.35, att.pct / 430);
+  if (hasT(att, 'combo')) { att.comboN = att.comboT > 0 ? att.comboN + 1 : 1; att.comboT = 1.2; dmg *= 1 + Math.min(.5, (att.comboN - 1) * .08); if (att.comboN === 5) fxText(att.x, att.y - att.ch.h - 20, '🥊 Combo x5', '#ffb36b'); }
+  if (att.mom > 0) dmg *= 1.25;
+  if (hasT(att, 'focus') && att.focusT >= 4) { dmg *= 1.35; att.focusT = 0; fxText(att.x, att.y - att.ch.h - 20, '🎯 Concentration !', '#ffd0f0'); }
   const m = victim.move;
   if (victim.state === 'attack' && m && m.kind === 'counter' && victim.mt >= m.win0 && victim.mt <= m.win1 && !att.countered) {
     victim.inv = .4; victim.mt = Math.max(victim.mt, m.dur * .75);
@@ -406,8 +412,14 @@ function applyHit(victim, att, dmg, base, gr, ang, dirSign, px, py, spec) {
     if (victim.shield <= 0) shieldBreak(victim);
     return;
   }
+  if (hasT(victim, 'phantom') && Math.random() < .18) { fxText(victim.x, victim.y - victim.ch.h - 14, '👻 Esquive !', '#d8c8ff'); victim.inv = Math.max(victim.inv, .2); return; }
+  if (hasT(victim, 'armor') && victim.state === 'attack' && dmg < 9) { victim.pct += dmg * .7; fxSparks(px, py, '#c8c8d0', 5, 140); fxSfx('shield'); return; }
   launch(victim, att, dmg, base, gr, ang, dirSign, px, py);
   maybeStatus(att, victim, spec ? .3 : .07);
+  if (hasT(att, 'lifesteal') && att !== victim) att.pct = Math.max(0, att.pct - dmg * .18);
+  if (hasT(att, 'chill')) victim.slowT = 2.2;
+  if (hasT(att, 'toxic') && Math.random() < .25) applyStatus(victim, 'poison');
+  if (hasT(victim, 'static') && att !== victim && att.idx >= 0 && Math.random() < .2) applyStatus(att, 'para');
 }
 function doThrow(f, key) {
   const v = f.holdTarget, t = THROWS[key];
@@ -496,6 +508,14 @@ function stepFighter(f, inp, dt) {
   for (const e of EDGES) { if (inp[e] && late) f.buf[e] = .14; else if (f.buf[e] > 0) f.buf[e] -= dt; }
   if (f.state === 'free') for (const e of EDGES) if (f.buf[e] > 0) { inp[e] = true; f.buf[e] = 0; }
   if (f.star > 0) { f.star -= dt; f.inv = Math.max(f.inv, .05); }
+  f.calm += dt; f.focusT += dt; f.comboT = Math.max(0, f.comboT - dt); f.mom = Math.max(0, f.mom - dt); f.slowT = Math.max(0, f.slowT - dt);
+  if (f.state === 'free' && f.grounded && Math.abs(f.vx) < 20) f.still += dt; else f.still = 0;
+  if (f.state !== 'dead' && f.state !== 'spawn' && f.stocks > 0) {
+    if (hasT(f, 'hydrate') && f.calm > 3 && f.pct > 0) f.pct = Math.max(0, f.pct - 1.2 * dt);
+    if (hasT(f, 'photo') && f.still > 1.2 && f.pct > 0) f.pct = Math.max(0, f.pct - 2.2 * dt);
+    if (hasT(f, 'aura')) for (const o of G.fighters) if (o.state !== 'dead' && o.stocks > 0 && !o.hidden && o.pct > 0 && (o === f || (G.teamMode && o.team === f.team && o.team >= 0)) && Math.abs(o.x - f.x) < 230 && Math.abs(o.y - f.y) < 200) o.pct = Math.max(0, o.pct - 1.1 * dt);
+    if (hasT(f, 'slowfield')) for (const o of foesOf(f)) if (Math.abs(o.x - f.x) < 210 && Math.abs(o.y - f.y) < 180) o.slowT = Math.max(o.slowT, .15);
+  }
   if (f.status) {
     f.statusT -= dt; f.statusTick += dt;
     if (f.status === 'burn') f.pct += 2.4 * dt; else if (f.status === 'poison') f.pct = Math.min(f.pct + 1.7 * dt, Math.max(f.pct, 120));
@@ -596,14 +616,16 @@ function stepFree(f, inp, dt) {
   if (f.cm !== 1) { f.cm = 1; f.charge = 0; }
   const ch = f.ch, dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), oldFace = f.face;
   if (dir && !(inp.pAttack && !f.grounded)) f.face = dir;
-  const spd = ch.speed * (f.buff > 0 ? 1.12 : 1) * (f.haste > 0 ? 1.35 : 1) * (f.status === 'para' ? .55 : 1) * (f.spdM || 1);
+  const spd = ch.speed * (f.buff > 0 ? 1.12 : 1) * (f.haste > 0 ? 1.35 : 1) * (f.status === 'para' ? .55 : 1) * (f.slowT > 0 ? .8 : 1) * (f.spdM || 1);
   if (dir) f.vx = approach(f.vx, dir * spd, (f.grounded ? 2600 : 1100) * dt);
   else f.vx = approach(f.vx, 0, (f.grounded ? 2200 : 300) * dt);
   if (inp.shield && f.grounded && f.shield > 8 && !f.noShield) { f.state = 'shield'; f.st = 0; fxSfx('shield'); return; }
   if (inp.pJump) {
     if (f.grounded || f.coyote > 0) { f.vy = -ch.jump * (f.haste > 0 ? 1.08 : 1); f.grounded = false; f.coyote = 0; fxSfx('jump'); fxSparks(f.x, f.y, '#ffffff', 4, 90); }
     else if (f.airJumps > 0) { f.airJumps--; f.vy = -ch.jump * .9; fxSfx('jump'); fxSparks(f.x, f.y, '#ffffff', 6, 120); }
+    else if (f.xj) { f.xj = false; f.vy = -ch.jump * .85; fxSfx('jump'); fxSparks(f.x, f.y, '#ffe9a8', 8, 140); }
   }
+  if (!f.grounded && inp.jmp && f.vy > 110 && hasT(f, 'glide')) { f.vy = approach(f.vy, 110, 2600 * dt); if (Math.random() < .25) fxSparks(f.x, f.y - ch.h * .5, '#ffffff', 1, 60); }
   if (inp.pDown && f.grounded && f.onSoft) { f.dropT = .25; f.grounded = false; f.y += 3; }
   if (inp.down && !f.grounded && f.vy > 0) f.fast = true;
   if (inp.pGrab && f.grounded && !f.held) { startMove(f, ch.moves.grab, 'grab', inp); return; }
@@ -631,7 +653,7 @@ function stepAttack(f, inp, dt) {
     f.vx = approach(f.vx, 0, 2400 * dt);
     return;
   }
-  f.mt += dt;
+  f.mt += dt * (hasT(f, 'frenzy') ? 1.15 : 1);
   if (m.kind === 'ult') {
     f.vx = 0; f.inv = Math.max(f.inv, .1); if (!f.grounded) f.vy = -GRAV * dt;
     ultTick(f, dt); if (f.mt >= m.dur) { f.state = 'free'; f.move = null; f.st = 0; }
@@ -686,6 +708,7 @@ function respawn(f) {
   f.inv = 2.6; f.airJumps = f.ch.air; f.usedRec = false; f.grounded = false; f.shield = 100; f.buff = f.haste = f.barrier = f.star = f.giant = f.regen = f.jumpB = f.frozen = 0; f.held = null; f.move = null; f.status = null; f.charge = 0; f.cm = 1; f.ledge = null;
 }
 function ko(f) {
+  { const k = G.fighters[f.lastHit]; if (k && k !== f && hasT(k, 'momentum')) { k.mom = 12; fxText(k.x, k.y - k.ch.h - 24, '🐲 Fureur !', '#ff9a4a'); } }
   repMark('ko', f); statKo(f); fxSfx('cry:' + f.ch.id + ':ko');
   f.stocks--; fxSfx('ko'); fxShake(14);
   const bd = G.stage.bounds, sx = clamp(f.x, bd.l, bd.r), sy = clamp(f.y, bd.t, bd.b);
@@ -721,7 +744,7 @@ function physics(f, dt) {
       }
     }
   }
-  if (f.grounded) { f.airJumps = f.ch.air + (f.jumpB > 0 ? 2 : 0); f.usedRec = false; f.coyote = .1; } else f.coyote = Math.max(0, f.coyote - dt);
+  if (f.grounded) { f.airJumps = f.ch.air + (f.jumpB > 0 ? 2 : 0); f.usedRec = false; f.coyote = .1; f.xj = hasT(f, 'adapt'); } else f.coyote = Math.max(0, f.coyote - dt);
   const bd = G.stage.bounds;
   if (f.x < bd.l || f.x > bd.r || f.y > bd.b || f.y < bd.t) ko(f);
 }
@@ -972,7 +995,7 @@ function evoInfo(f) {
   return { thr:(rem >= 2 ? 60 : 100) - (f.evoShift || 0), next:fam[si + 1].map(id => CHAR_BY_ID[id]) };
 }
 function swapChar(f, idx) {
-  const nc = CHARS[idx]; f.ch = nc; void loadSprites(nc, f.shiny);
+  const nc = CHARS[idx]; f.ch = nc; f.tal = talentsOf(nc); void loadSprites(nc, f.shiny);
   f.sp = spriteObj[nc.id + (f.shiny ? '*' : '')] || { anims:{}, ok:false };
 }
 function evolveFighter(f, idx) {
@@ -988,7 +1011,7 @@ function evolveFighter(f, idx) {
 }
 function revertEvo(f) {
   if (!f.baseCh) return;
-  f.ch = f.baseCh; f.sp = f.baseSp; f.baseCh = null; f.baseSp = null; f.evoPre = false;
+  f.ch = f.baseCh; f.tal = talentsOf(f.ch); f.sp = f.baseSp; f.baseCh = null; f.baseSp = null; f.evoPre = false;
   if (G.net === 'host') netEvents.push(['ev', f.idx, f.ch.idx, 0]);
 }
 

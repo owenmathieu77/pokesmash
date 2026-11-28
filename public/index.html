@@ -129,6 +129,7 @@ window.POKESMASH_SERVER = '';
   #ui.replay{background:transparent;justify-content:flex-start;pointer-events:none} #ui.replay .rbar{pointer-events:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;background:rgba(8,10,28,.82);border:2px solid #4a54b8;border-radius:12px;padding:6px 12px;margin-top:4px}
   .accline{color:#9aa3d0;font-size:13px;text-align:center} .accerr{color:#ff8a8a;min-height:20px;text-align:center} .accform{min-width:250px;gap:8px}
   #toast{pointer-events:none} .toastmsg.act{pointer-events:auto;display:flex;gap:10px;align-items:center} .toastmsg .btn{padding:3px 10px;font-size:13px;margin:0}
+  .talents{display:flex;flex-direction:column;gap:2px;margin-top:4px;text-align:left} .tal{font-size:12px;color:#cfd6ff} .tal b{color:#ffd93b}
 </style>
 </head>
 <body>
@@ -698,21 +699,21 @@ function touchSet(action, down) {
   if (down && !keys[code]) pressed[code] = true;
   keys[code] = down;
 }
-function blank() { return { left:false, right:false, up:false, down:false, shield:false, atk:false, pJump:false, pDown:false, pAttack:false, pSpecial:false, pLeft:false, pRight:false, pGrab:false }; }
+function blank() { return { left:false, right:false, up:false, down:false, shield:false, atk:false, jmp:false, pJump:false, pDown:false, pAttack:false, pSpecial:false, pLeft:false, pRight:false, pGrab:false }; }
 const codesFor = (p, a) => ((SET.keys[p] && SET.keys[p][a]) || []).filter(Boolean).concat(['Pad' + p + a], p === 0 ? ['Touch_' + a] : []);
 function readInput(slots) {
   const inp = blank();
   for (const p of slots) {
     const h = a => codesFor(p, a).some(c => keys[c]), e = a => codesFor(p, a).some(c => pressed[c]);
     inp.left = inp.left || h('left'); inp.right = inp.right || h('right'); inp.up = inp.up || h('up'); inp.down = inp.down || h('down');
-    inp.shield = inp.shield || h('shield'); inp.atk = inp.atk || h('attack');
+    inp.shield = inp.shield || h('shield'); inp.atk = inp.atk || h('attack'); inp.jmp = inp.jmp || h('jump');
     inp.pJump = inp.pJump || e('jump'); inp.pDown = inp.pDown || e('down'); inp.pAttack = inp.pAttack || e('attack');
     inp.pSpecial = inp.pSpecial || e('special'); inp.pLeft = inp.pLeft || e('left'); inp.pRight = inp.pRight || e('right'); inp.pGrab = inp.pGrab || e('grab');
   }
   return inp;
 }
 const EDGES = ['pJump','pDown','pAttack','pSpecial','pLeft','pRight','pGrab'];
-const HELD = ['left','right','up','down','shield','atk'];
+const HELD = ['left','right','up','down','shield','atk','jmp'];
 function packInput(i) { let b = 0, k = 0; for (const n of HELD) { if (i[n]) b |= 1 << k; k++; } for (const n of EDGES) { if (i[n]) b |= 1 << k; k++; } return b; }
 function unpackInput(b) { const i = blank(); let k = 0; for (const n of HELD) { i[n] = !!(b & (1 << k)); k++; } for (const n of EDGES) { i[n] = !!(b & (1 << k)); k++; } return i; }
 function clearEdges(i) { for (const n of EDGES) i[n] = false; }
@@ -903,7 +904,7 @@ function makeFighter(idx, ch, kind, lvl, sp, x, y, stocks) {
     idx, ch, kind, lvl, sp, x, y, vx:0, vy:0, face:x < 0 ? 1 : -1, pct:0, stocks, maxStocks:stocks, state:'free', st:0,
     grounded:true, onSoft:false, plat:null, airJumps:ch.air, dropT:0, inv:1.2, move:null, mname:'', mt:0,
     hitSet:null, fired:false, usedRec:false, cds:{ nb:0, sb:0, db:0 }, hurtT:0, dead:0, fast:false, shield:100,
-    hidden:false, noShield:false, noSpecial:false, spdM:1, evoShift:0, team:-1, status:null, statusT:0, statusTick:0, charge:0, cm:1, atkHold:0, ledge:null, ledgeT:0, ledgeCd:0, baseCh:null, baseSp:null, evoPre:false, dmgM:1, ult:0, ultReady:false, ultDef:null, ultF:{}, buff:0, haste:0, barrier:0, star:0, held:null, uses:0, giant:0, regen:0, jumpB:0, coyote:0, frozen:0, shiny:false, buf:{}, holdT:0, holdTarget:null, heldBy:null, stunT:0, dodgeV:0, lastRe:0, teled:false, teleDir:null, ghost:0,
+    tal:talentsOf(ch), calm:0, comboN:0, comboT:0, mom:0, slowT:0, xj:false, focusT:0, still:0, hidden:false, noShield:false, noSpecial:false, spdM:1, evoShift:0, team:-1, status:null, statusT:0, statusTick:0, charge:0, cm:1, atkHold:0, ledge:null, ledgeT:0, ledgeCd:0, baseCh:null, baseSp:null, evoPre:false, dmgM:1, ult:0, ultReady:false, ultDef:null, ultF:{}, buff:0, haste:0, barrier:0, star:0, held:null, uses:0, giant:0, regen:0, jumpB:0, coyote:0, frozen:0, shiny:false, buf:{}, holdT:0, holdTarget:null, heldBy:null, stunT:0, dodgeV:0, lastRe:0, teled:false, teleDir:null, ghost:0,
     at:0, akey:'', ai:kind === 'cpu' ? { cool:.6, jc:0, react:.2, shT:0, hold:0 } : null, netIn:blank(), countered:false,
   };
 }
@@ -922,6 +923,8 @@ function launch(victim, att, dmg, base, gr, ang, dirSign, px, py, quiet) {
   let kb = (base + victim.pct * gr) * (100 / victim.ch.weight);
   if (victim.barrier > 0) kb *= .7;
   if (victim.giant > 0) kb *= .78;
+  if (hasT(victim, 'heavy')) kb *= .85;
+  victim.calm = 0; victim.focusT = 0;
   victim.frozen = 0;
   const r = ang * Math.PI / 180;
   let vx = Math.cos(r) * dirSign * kb, vy = -Math.sin(r) * kb;
@@ -957,6 +960,10 @@ function applyHit(victim, att, dmg, base, gr, ang, dirSign, px, py, spec) {
   if (att.buff > 0) dmg *= 1.35;
   if (att.giant > 0) dmg *= 1.2;
   if (att.dmgM && att.dmgM !== 1) dmg *= att.dmgM;
+  if (hasT(att, 'rage')) dmg *= 1 + Math.min(.35, att.pct / 430);
+  if (hasT(att, 'combo')) { att.comboN = att.comboT > 0 ? att.comboN + 1 : 1; att.comboT = 1.2; dmg *= 1 + Math.min(.5, (att.comboN - 1) * .08); if (att.comboN === 5) fxText(att.x, att.y - att.ch.h - 20, '🥊 Combo x5', '#ffb36b'); }
+  if (att.mom > 0) dmg *= 1.25;
+  if (hasT(att, 'focus') && att.focusT >= 4) { dmg *= 1.35; att.focusT = 0; fxText(att.x, att.y - att.ch.h - 20, '🎯 Concentration !', '#ffd0f0'); }
   const m = victim.move;
   if (victim.state === 'attack' && m && m.kind === 'counter' && victim.mt >= m.win0 && victim.mt <= m.win1 && !att.countered) {
     victim.inv = .4; victim.mt = Math.max(victim.mt, m.dur * .75);
@@ -973,8 +980,14 @@ function applyHit(victim, att, dmg, base, gr, ang, dirSign, px, py, spec) {
     if (victim.shield <= 0) shieldBreak(victim);
     return;
   }
+  if (hasT(victim, 'phantom') && Math.random() < .18) { fxText(victim.x, victim.y - victim.ch.h - 14, '👻 Esquive !', '#d8c8ff'); victim.inv = Math.max(victim.inv, .2); return; }
+  if (hasT(victim, 'armor') && victim.state === 'attack' && dmg < 9) { victim.pct += dmg * .7; fxSparks(px, py, '#c8c8d0', 5, 140); fxSfx('shield'); return; }
   launch(victim, att, dmg, base, gr, ang, dirSign, px, py);
   maybeStatus(att, victim, spec ? .3 : .07);
+  if (hasT(att, 'lifesteal') && att !== victim) att.pct = Math.max(0, att.pct - dmg * .18);
+  if (hasT(att, 'chill')) victim.slowT = 2.2;
+  if (hasT(att, 'toxic') && Math.random() < .25) applyStatus(victim, 'poison');
+  if (hasT(victim, 'static') && att !== victim && att.idx >= 0 && Math.random() < .2) applyStatus(att, 'para');
 }
 function doThrow(f, key) {
   const v = f.holdTarget, t = THROWS[key];
@@ -1063,6 +1076,14 @@ function stepFighter(f, inp, dt) {
   for (const e of EDGES) { if (inp[e] && late) f.buf[e] = .14; else if (f.buf[e] > 0) f.buf[e] -= dt; }
   if (f.state === 'free') for (const e of EDGES) if (f.buf[e] > 0) { inp[e] = true; f.buf[e] = 0; }
   if (f.star > 0) { f.star -= dt; f.inv = Math.max(f.inv, .05); }
+  f.calm += dt; f.focusT += dt; f.comboT = Math.max(0, f.comboT - dt); f.mom = Math.max(0, f.mom - dt); f.slowT = Math.max(0, f.slowT - dt);
+  if (f.state === 'free' && f.grounded && Math.abs(f.vx) < 20) f.still += dt; else f.still = 0;
+  if (f.state !== 'dead' && f.state !== 'spawn' && f.stocks > 0) {
+    if (hasT(f, 'hydrate') && f.calm > 3 && f.pct > 0) f.pct = Math.max(0, f.pct - 1.2 * dt);
+    if (hasT(f, 'photo') && f.still > 1.2 && f.pct > 0) f.pct = Math.max(0, f.pct - 2.2 * dt);
+    if (hasT(f, 'aura')) for (const o of G.fighters) if (o.state !== 'dead' && o.stocks > 0 && !o.hidden && o.pct > 0 && (o === f || (G.teamMode && o.team === f.team && o.team >= 0)) && Math.abs(o.x - f.x) < 230 && Math.abs(o.y - f.y) < 200) o.pct = Math.max(0, o.pct - 1.1 * dt);
+    if (hasT(f, 'slowfield')) for (const o of foesOf(f)) if (Math.abs(o.x - f.x) < 210 && Math.abs(o.y - f.y) < 180) o.slowT = Math.max(o.slowT, .15);
+  }
   if (f.status) {
     f.statusT -= dt; f.statusTick += dt;
     if (f.status === 'burn') f.pct += 2.4 * dt; else if (f.status === 'poison') f.pct = Math.min(f.pct + 1.7 * dt, Math.max(f.pct, 120));
@@ -1163,14 +1184,16 @@ function stepFree(f, inp, dt) {
   if (f.cm !== 1) { f.cm = 1; f.charge = 0; }
   const ch = f.ch, dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), oldFace = f.face;
   if (dir && !(inp.pAttack && !f.grounded)) f.face = dir;
-  const spd = ch.speed * (f.buff > 0 ? 1.12 : 1) * (f.haste > 0 ? 1.35 : 1) * (f.status === 'para' ? .55 : 1) * (f.spdM || 1);
+  const spd = ch.speed * (f.buff > 0 ? 1.12 : 1) * (f.haste > 0 ? 1.35 : 1) * (f.status === 'para' ? .55 : 1) * (f.slowT > 0 ? .8 : 1) * (f.spdM || 1);
   if (dir) f.vx = approach(f.vx, dir * spd, (f.grounded ? 2600 : 1100) * dt);
   else f.vx = approach(f.vx, 0, (f.grounded ? 2200 : 300) * dt);
   if (inp.shield && f.grounded && f.shield > 8 && !f.noShield) { f.state = 'shield'; f.st = 0; fxSfx('shield'); return; }
   if (inp.pJump) {
     if (f.grounded || f.coyote > 0) { f.vy = -ch.jump * (f.haste > 0 ? 1.08 : 1); f.grounded = false; f.coyote = 0; fxSfx('jump'); fxSparks(f.x, f.y, '#ffffff', 4, 90); }
     else if (f.airJumps > 0) { f.airJumps--; f.vy = -ch.jump * .9; fxSfx('jump'); fxSparks(f.x, f.y, '#ffffff', 6, 120); }
+    else if (f.xj) { f.xj = false; f.vy = -ch.jump * .85; fxSfx('jump'); fxSparks(f.x, f.y, '#ffe9a8', 8, 140); }
   }
+  if (!f.grounded && inp.jmp && f.vy > 110 && hasT(f, 'glide')) { f.vy = approach(f.vy, 110, 2600 * dt); if (Math.random() < .25) fxSparks(f.x, f.y - ch.h * .5, '#ffffff', 1, 60); }
   if (inp.pDown && f.grounded && f.onSoft) { f.dropT = .25; f.grounded = false; f.y += 3; }
   if (inp.down && !f.grounded && f.vy > 0) f.fast = true;
   if (inp.pGrab && f.grounded && !f.held) { startMove(f, ch.moves.grab, 'grab', inp); return; }
@@ -1198,7 +1221,7 @@ function stepAttack(f, inp, dt) {
     f.vx = approach(f.vx, 0, 2400 * dt);
     return;
   }
-  f.mt += dt;
+  f.mt += dt * (hasT(f, 'frenzy') ? 1.15 : 1);
   if (m.kind === 'ult') {
     f.vx = 0; f.inv = Math.max(f.inv, .1); if (!f.grounded) f.vy = -GRAV * dt;
     ultTick(f, dt); if (f.mt >= m.dur) { f.state = 'free'; f.move = null; f.st = 0; }
@@ -1253,6 +1276,7 @@ function respawn(f) {
   f.inv = 2.6; f.airJumps = f.ch.air; f.usedRec = false; f.grounded = false; f.shield = 100; f.buff = f.haste = f.barrier = f.star = f.giant = f.regen = f.jumpB = f.frozen = 0; f.held = null; f.move = null; f.status = null; f.charge = 0; f.cm = 1; f.ledge = null;
 }
 function ko(f) {
+  { const k = G.fighters[f.lastHit]; if (k && k !== f && hasT(k, 'momentum')) { k.mom = 12; fxText(k.x, k.y - k.ch.h - 24, '🐲 Fureur !', '#ff9a4a'); } }
   repMark('ko', f); statKo(f); fxSfx('cry:' + f.ch.id + ':ko');
   f.stocks--; fxSfx('ko'); fxShake(14);
   const bd = G.stage.bounds, sx = clamp(f.x, bd.l, bd.r), sy = clamp(f.y, bd.t, bd.b);
@@ -1288,7 +1312,7 @@ function physics(f, dt) {
       }
     }
   }
-  if (f.grounded) { f.airJumps = f.ch.air + (f.jumpB > 0 ? 2 : 0); f.usedRec = false; f.coyote = .1; } else f.coyote = Math.max(0, f.coyote - dt);
+  if (f.grounded) { f.airJumps = f.ch.air + (f.jumpB > 0 ? 2 : 0); f.usedRec = false; f.coyote = .1; f.xj = hasT(f, 'adapt'); } else f.coyote = Math.max(0, f.coyote - dt);
   const bd = G.stage.bounds;
   if (f.x < bd.l || f.x > bd.r || f.y > bd.b || f.y < bd.t) ko(f);
 }
@@ -1539,7 +1563,7 @@ function evoInfo(f) {
   return { thr:(rem >= 2 ? 60 : 100) - (f.evoShift || 0), next:fam[si + 1].map(id => CHAR_BY_ID[id]) };
 }
 function swapChar(f, idx) {
-  const nc = CHARS[idx]; f.ch = nc; void loadSprites(nc, f.shiny);
+  const nc = CHARS[idx]; f.ch = nc; f.tal = talentsOf(nc); void loadSprites(nc, f.shiny);
   f.sp = spriteObj[nc.id + (f.shiny ? '*' : '')] || { anims:{}, ok:false };
 }
 function evolveFighter(f, idx) {
@@ -1555,7 +1579,7 @@ function evolveFighter(f, idx) {
 }
 function revertEvo(f) {
   if (!f.baseCh) return;
-  f.ch = f.baseCh; f.sp = f.baseSp; f.baseCh = null; f.baseSp = null; f.evoPre = false;
+  f.ch = f.baseCh; f.tal = talentsOf(f.ch); f.sp = f.baseSp; f.baseCh = null; f.baseSp = null; f.evoPre = false;
   if (G.net === 'host') netEvents.push(['ev', f.idx, f.ch.idx, 0]);
 }
 
@@ -1977,7 +2001,7 @@ function drawHud() {
     const pt = getPortrait(f.ch, f.shiny), ps = compact ? 52 : 60;
     if (pt) drawPortrait(pt, x + 8, y + 8, ps); else { ctx.fillStyle = f.ch.color; ctx.fillRect(x + 8, y + 8, ps, ps); }
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = 'bold ' + (compact ? 12 : 15) + 'px system-ui,sans-serif';
-    ctx.fillText((f.kind === 'cpu' ? 'CPU ' + f.lvl : 'P' + (f.idx + 1)) + ' · ' + f.ch.name + (f.shiny ? ' ✨' : ''), x + ps + 16, y + 20);
+    ctx.fillText((f.kind === 'cpu' ? 'CPU ' + f.lvl : 'P' + (f.idx + 1)) + ' · ' + f.ch.name + (f.shiny ? ' ✨' : '') + ' ' + talentIcons(f.ch), x + ps + 16, y + 20);
     const kk = clamp(f.pct / 160, 0, 1);
     ctx.fillStyle = `rgb(255,${Math.round(255 - 200 * kk)},${Math.round(255 - 215 * kk)})`;
     ctx.font = 'bold ' + (compact ? 28 : 34) + 'px system-ui,sans-serif';
@@ -2633,6 +2657,8 @@ function showHelp() {
       h('p', null, h('b', null, 'Spécial : '), 'neutre = projectile/rayon · + direction = spécial latéral · + haut = remontée (une fois en l\'air) · + bas = contre, mine, boost ou onde de choc selon le Pokémon.'),
       h('p', null, h('b', null, 'Bouclier : '), 'maintenir le bouclier ; il s\'use et se brise s\'il est trop frappé. Bouclier + direction = esquive roulée ; bouclier + bas = esquive sur place ; bouclier + saut = sauter.'),
       h('p', null, h('b', null, 'Grab : '), 'bouclier puis attaque. Une fois l\'adversaire saisi : attaque = coup, ou direction = projection (avant, arrière, haut, bas). Martelez les touches pour vous libérer.'),
+      h('p', null, h('b', null, 'Talents : '), 'chaque Pokémon a 2 talents (icônes à côté de son nom) qui changent sa façon de jouer :'),
+      h('div', { class:'talents' }, Object.keys(TAL).map(k => h('div', { class:'tal' }, h('b', null, TAL[k].icon + ' ' + TAL[k].name + ' : '), TAL[k].desc))),
       h('p', null, h('b', null, 'Échap : '), 'pause (local). M : son on/off.'),
       h('p', null, h('b', null, 'En ligne : '), 'l\'hôte voit un code à 6 caractères, l\'invité le saisit. Connexion directe (WebRTC) via un serveur PeerJS public ; peut échouer sur certains réseaux (pare-feu stricts, certains réseaux d\'entreprise).'),
       h('p', null, h('b', null, 'Crédits : '), 'jeu fait par Mathieu Owen ; sprites de la communauté PMDCollab (sprites.pmdcollab.org, dépôt github.com/PMDCollab/SpriteCollab), licence CC BY-NC 4.0, usage non commercial avec attribution. La liste des artistes se trouve dans le dépôt. Pokémon © Nintendo / Game Freak / Creatures Inc.')),
@@ -2687,7 +2713,7 @@ function evoMenu(baseIdx) {
       chain.appendChild(col);
     });
     modal.appendChild(h('div', { class:'mbox' }, h('div', { class:'title sm' }, 'Choisir la forme'), chain,
-      h('div', { class:'evoinfo' }, h('b', null, ch.name + (shiny ? ' ✨' : '')), h('div', null, 'Taille ' + ch.size + ' · poids ' + ch.weight + ' · vitesse ' + Math.round(ch.speed) + ' · style ' + ch.style), h('div', null, kitText(ch))),
+      h('div', { class:'evoinfo' }, h('b', null, ch.name + (shiny ? ' ✨' : '')), h('div', null, 'Taille ' + ch.size + ' · poids ' + ch.weight + ' · vitesse ' + Math.round(ch.speed) + ' · style ' + ch.style), h('div', null, kitText(ch)), talentBlock(ch)),
       h('div', { class:'row' }, btn(shiny ? '✨ Chromatique : OUI' : '✨ Chromatique : non', () => { shiny = !shiny; render(); }, shiny ? 'go' : ''),
         btn('Annuler', () => modal.remove()), btn('Valider', () => { modal.remove(); pickChar(cur, shiny); }, 'go big'))));
   };
@@ -2802,7 +2828,7 @@ function showSelect(mode) {
     const lvl = s.kind === 'cpu' ? h('select', { onchange() { s.lvl = parseInt(this.value, 10); } }, ...LVL_NAMES.map((n, k) => k ? h('option', Object.assign({ value:k }, k === s.lvl ? { selected:'selected' } : {}), k + ' · ' + n) : null)) : null;
     return h('div', { class:'slot' + (S.active === i ? ' act' : '') + (s.kind === 'off' ? ' offslot' : ''), style:'border-color:' + PCOL[i], onclick:() => { if (editable(i)) { S.active = i; showSelect(); } } },
       h('div', { class:'sh', style:'color:' + PCOL[i] }, 'P' + (i + 1)), kindBtn, tbtn, lvl,
-      s.kind !== 'off' ? h('div', { class:'sn' }, ch ? ch.name + (s.shiny ? ' ✨' : '') : (s.kind === 'remote' ? 'En attente…' : '—')) : null,
+      s.kind !== 'off' ? h('div', { class:'sn' }, ch ? ch.name + (s.shiny ? ' ✨' : '') + ' ' + talentIcons(ch) : (s.kind === 'remote' ? 'En attente…' : '—')) : null,
       ch ? portraitEl(ch, s.shiny, 'sp') : null);
   });
 
@@ -3933,6 +3959,54 @@ function showInvitePicker() {
     ui.appendChild(modal);
   }).catch(e => toast('⚠ ' + e.message));
 }
+
+// ================================================================ TALENTS : chaque Pokémon a son identité de jeu
+const TAL = {
+  adapt:     { icon:'🔄', name:'Adaptabilité',   desc:'Un saut aérien supplémentaire.' },
+  rage:      { icon:'🔥', name:'Cœur ardent',    desc:'Plus vous êtes blessé, plus vous frappez fort (jusqu\'à +35 %).' },
+  hydrate:   { icon:'💧', name:'Hydratation',    desc:'Régénère des dégâts après 3 s sans être touché.' },
+  photo:     { icon:'🌿', name:'Photosynthèse',  desc:'Immobile au sol, vous régénérez lentement.' },
+  static:    { icon:'⚡', name:'Statik',         desc:'Qui vous frappe risque la paralysie (20 %).' },
+  chill:     { icon:'❄️', name:'Gel persistant', desc:'Vos coups ralentissent l\'adversaire pendant 2 s.' },
+  combo:     { icon:'🥊', name:'Enchaînement',   desc:'Chaque coup d\'une série (1,2 s) augmente vos dégâts, jusqu\'à +50 %.' },
+  toxic:     { icon:'☠️', name:'Toxine',         desc:'Vos coups empoisonnent souvent (25 %).' },
+  heavy:     { icon:'⛰️', name:'Poids lourd',    desc:'Vous êtes éjecté 15 % moins loin.' },
+  glide:     { icon:'🪽', name:'Plané',          desc:'Maintenez saut en chute pour planer.' },
+  focus:     { icon:'🎯', name:'Concentration',  desc:'4 s sans être touché : le prochain coup fait +35 % de dégâts.' },
+  frenzy:    { icon:'💢', name:'Frénésie',       desc:'Attaques 15 % plus rapides.' },
+  armor:     { icon:'🛡️', name:'Carapace',       desc:'En attaque, les coups faibles (< 9) ne vous interrompent pas.' },
+  phantom:   { icon:'👻', name:'Intangible',     desc:'18 % de chances d\'esquiver un coup.' },
+  momentum:  { icon:'🐲', name:'Fureur',         desc:'Après un K.O., +25 % de dégâts pendant 12 s.' },
+  lifesteal: { icon:'🩸', name:'Vol de vie',     desc:'Vous soigne de 18 % des dégâts infligés.' },
+  aura:      { icon:'✨', name:'Aura féerique',  desc:'Soigne lentement vous et vos alliés proches.' },
+  slowfield: { icon:'⏳', name:'Distorsion',     desc:'Les adversaires proches sont ralentis de 20 %.' },
+};
+const TAL_BY_TYPE = { Normal:'adapt', Feu:'rage', Eau:'hydrate', Plante:'photo', Électrik:'static', Glace:'chill', Combat:'combo', Poison:'toxic', Sol:'heavy', Vol:'glide', Psy:'focus', Insecte:'frenzy', Roche:'armor', Spectre:'phantom', Dragon:'momentum', Ténèbres:'lifesteal', Acier:'armor', Fée:'aura' };
+const TAL_SIG_ID = {   // talents signature des Pokémon populaires (valables pour toute leur famille d'évolution)
+  '0025':['static', 'frenzy'], '0448':['combo', 'rage'], '0150':['focus', 'slowfield'], '0094':['phantom', 'lifesteal'], '0658':['frenzy', 'chill'], '0249':['glide', 'hydrate'],
+  '0384':['momentum', 'glide'], '0493':['adapt', 'aura'], '0151':['adapt', 'focus'], '0571':['phantom', 'focus'], '0383':['rage', 'heavy'], '0382':['hydrate', 'slowfield'],
+  '0257':['combo', 'rage'], '0445':['momentum', 'heavy'], '0282':['aura', 'focus'], '0133':['adapt', 'frenzy'], '0143':['armor', 'heavy'], '0197':['lifesteal', 'phantom'],
+  '0700':['aura', 'frenzy'], '0807':['static', 'combo'], '0487':['phantom', 'momentum'], '0483':['slowfield', 'armor'], '0484':['slowfield', 'focus'], '0130':['hydrate', 'momentum'],
+  '0149':['momentum', 'glide'], '0248':['armor', 'rage'], '0003':['photo', 'toxic'], '0009':['armor', 'hydrate'], '0212':['combo', 'armor'], '0359':['focus', 'lifesteal'],
+  '0373':['momentum', 'glide'], '0006':['rage', 'glide'], '0250':['rage', 'aura'], '0491':['phantom', 'lifesteal'],
+};
+const TAL_SIG_FAM = {}; Object.keys(TAL_SIG_ID).forEach(id => { if (FAM_OF[id] !== undefined) TAL_SIG_FAM[FAM_OF[id]] = TAL_SIG_ID[id]; });
+const talCache = {};
+function talentsOf(ch) {
+  if (talCache[ch.id]) return talCache[ch.id];
+  const hid = ch.custom ? ch.custom.head : ch.id, fam = FAM_OF[hid];
+  let out = fam !== undefined && TAL_SIG_FAM[fam] ? TAL_SIG_FAM[fam].slice() : null;
+  if (!out) {
+    const t1 = TAL_BY_TYPE[ultTypeOf(ch)] || 'adapt', pool = Object.keys(TAL).filter(k => k !== t1);
+    out = [t1, pool[hashStr('talent' + (fam !== undefined ? fam : hid)) % pool.length]];   // le 2e talent est propre à la famille
+  }
+  if (ch.custom) { const bt = TAL_BY_TYPE[TYPE_OF[ch.custom.body]]; if (bt && !out.includes(bt)) out = [out[0], bt]; }   // fusion : tête + corps
+  return talCache[ch.id] = out;
+}
+const hasT = (f, id) => !!f.tal && f.tal.indexOf(id) >= 0;
+const talentIcons = ch => talentsOf(ch).map(k => TAL[k].icon).join('');
+const talentLine = ch => talentsOf(ch).map(k => TAL[k].icon + ' ' + TAL[k].name).join(' · ');
+function talentBlock(ch) { return h('div', { class:'talents' }, talentsOf(ch).map(k => h('div', { class:'tal', title:TAL[k].desc }, h('b', null, TAL[k].icon + ' ' + TAL[k].name + ' : '), TAL[k].desc))); }
 // ================================================================ EN LIGNE : hôte + jusqu'à 7 invités (PeerJS / WebRTC, topologie en étoile)
 const MAXP = 8, HZK = ['beam', 'flame', 'wave', 'vine', 'bolt', 'ring', 'vortex'];
 const NET = {
@@ -4227,7 +4301,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 showMenu();
-window.__pb = { G, SET, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };
+window.__pb = { G, SET, CHARS, CHAR_BY_ID, talentsOf, applyHit, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };
 
 })();
 </script>

@@ -186,7 +186,7 @@ function drawHud() {
     const pt = getPortrait(f.ch, f.shiny), ps = compact ? 52 : 60;
     if (pt) drawPortrait(pt, x + 8, y + 8, ps); else { ctx.fillStyle = f.ch.color; ctx.fillRect(x + 8, y + 8, ps, ps); }
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = 'bold ' + (compact ? 12 : 15) + 'px system-ui,sans-serif';
-    ctx.fillText((f.kind === 'cpu' ? 'CPU ' + f.lvl : 'P' + (f.idx + 1)) + ' · ' + f.ch.name + (f.shiny ? ' ✨' : ''), x + ps + 16, y + 20);
+    ctx.fillText((f.kind === 'cpu' ? 'CPU ' + f.lvl : 'P' + (f.idx + 1)) + ' · ' + f.ch.name + (f.shiny ? ' ✨' : '') + ' ' + talentIcons(f.ch), x + ps + 16, y + 20);
     const kk = clamp(f.pct / 160, 0, 1);
     ctx.fillStyle = `rgb(255,${Math.round(255 - 200 * kk)},${Math.round(255 - 215 * kk)})`;
     ctx.font = 'bold ' + (compact ? 28 : 34) + 'px system-ui,sans-serif';

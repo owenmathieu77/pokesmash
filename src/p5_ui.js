@@ -59,6 +59,8 @@ function showHelp() {
       h('p', null, h('b', null, 'Spécial : '), 'neutre = projectile/rayon · + direction = spécial latéral · + haut = remontée (une fois en l\'air) · + bas = contre, mine, boost ou onde de choc selon le Pokémon.'),
       h('p', null, h('b', null, 'Bouclier : '), 'maintenir le bouclier ; il s\'use et se brise s\'il est trop frappé. Bouclier + direction = esquive roulée ; bouclier + bas = esquive sur place ; bouclier + saut = sauter.'),
       h('p', null, h('b', null, 'Grab : '), 'bouclier puis attaque. Une fois l\'adversaire saisi : attaque = coup, ou direction = projection (avant, arrière, haut, bas). Martelez les touches pour vous libérer.'),
+      h('p', null, h('b', null, 'Talents : '), 'chaque Pokémon a 2 talents (icônes à côté de son nom) qui changent sa façon de jouer :'),
+      h('div', { class:'talents' }, Object.keys(TAL).map(k => h('div', { class:'tal' }, h('b', null, TAL[k].icon + ' ' + TAL[k].name + ' : '), TAL[k].desc))),
       h('p', null, h('b', null, 'Échap : '), 'pause (local). M : son on/off.'),
       h('p', null, h('b', null, 'En ligne : '), 'l\'hôte voit un code à 6 caractères, l\'invité le saisit. Connexion directe (WebRTC) via un serveur PeerJS public ; peut échouer sur certains réseaux (pare-feu stricts, certains réseaux d\'entreprise).'),
       h('p', null, h('b', null, 'Crédits : '), 'jeu fait par Mathieu Owen ; sprites de la communauté PMDCollab (sprites.pmdcollab.org, dépôt github.com/PMDCollab/SpriteCollab), licence CC BY-NC 4.0, usage non commercial avec attribution. La liste des artistes se trouve dans le dépôt. Pokémon © Nintendo / Game Freak / Creatures Inc.')),
@@ -113,7 +115,7 @@ function evoMenu(baseIdx) {
       chain.appendChild(col);
     });
     modal.appendChild(h('div', { class:'mbox' }, h('div', { class:'title sm' }, 'Choisir la forme'), chain,
-      h('div', { class:'evoinfo' }, h('b', null, ch.name + (shiny ? ' ✨' : '')), h('div', null, 'Taille ' + ch.size + ' · poids ' + ch.weight + ' · vitesse ' + Math.round(ch.speed) + ' · style ' + ch.style), h('div', null, kitText(ch))),
+      h('div', { class:'evoinfo' }, h('b', null, ch.name + (shiny ? ' ✨' : '')), h('div', null, 'Taille ' + ch.size + ' · poids ' + ch.weight + ' · vitesse ' + Math.round(ch.speed) + ' · style ' + ch.style), h('div', null, kitText(ch)), talentBlock(ch)),
       h('div', { class:'row' }, btn(shiny ? '✨ Chromatique : OUI' : '✨ Chromatique : non', () => { shiny = !shiny; render(); }, shiny ? 'go' : ''),
         btn('Annuler', () => modal.remove()), btn('Valider', () => { modal.remove(); pickChar(cur, shiny); }, 'go big'))));
   };
@@ -228,7 +230,7 @@ function showSelect(mode) {
     const lvl = s.kind === 'cpu' ? h('select', { onchange() { s.lvl = parseInt(this.value, 10); } }, ...LVL_NAMES.map((n, k) => k ? h('option', Object.assign({ value:k }, k === s.lvl ? { selected:'selected' } : {}), k + ' · ' + n) : null)) : null;
     return h('div', { class:'slot' + (S.active === i ? ' act' : '') + (s.kind === 'off' ? ' offslot' : ''), style:'border-color:' + PCOL[i], onclick:() => { if (editable(i)) { S.active = i; showSelect(); } } },
       h('div', { class:'sh', style:'color:' + PCOL[i] }, 'P' + (i + 1)), kindBtn, tbtn, lvl,
-      s.kind !== 'off' ? h('div', { class:'sn' }, ch ? ch.name + (s.shiny ? ' ✨' : '') : (s.kind === 'remote' ? 'En attente…' : '—')) : null,
+      s.kind !== 'off' ? h('div', { class:'sn' }, ch ? ch.name + (s.shiny ? ' ✨' : '') + ' ' + talentIcons(ch) : (s.kind === 'remote' ? 'En attente…' : '—')) : null,
       ch ? portraitEl(ch, s.shiny, 'sp') : null);
   });
 
