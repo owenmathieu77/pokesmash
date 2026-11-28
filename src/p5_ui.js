@@ -19,7 +19,7 @@ const btn = (label, fn, cls) => h('button', { class:'btn ' + (cls || ''), onclic
 const clamp1 = (v, a, b) => Math.max(a, Math.min(b, v));
 const LVL_NAMES = ['', 'Très facile', 'Facile', 'Assez facile', 'Moyen -', 'Moyen', 'Moyen +', 'Difficile', 'Très difficile', 'Expert'];
 
-function showMenu() {
+function showMenuLegacy() {
   G.scene = 'menu'; netClose();
   show(false,
     h('div', { class:'title' }, 'PokeSmash'),

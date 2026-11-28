@@ -159,6 +159,7 @@ function navMove(dir) {
 }
 function navBack() {
   const modal = ui.querySelector('.modal'); const scope = modal || ui;
+  const bk = scope.querySelector('.bm-tile.back'); if (bk) { bk.click(); return; }
   const b = Array.from(scope.querySelectorAll('button')).find(x => /^(←|Annuler|Retour|Quitter|Menu|Fermer)/.test(x.textContent.trim()));
   if (b) b.click();
 }

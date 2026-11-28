@@ -78,7 +78,9 @@ function frame(now) {
   ctx.setTransform(rScale, 0, 0, rScale, 0, 0);
   pollPads(); updateTouchVisibility(); uiPadTick(fdt);
   let consume = true;
-  if (G.scene === 'menu' || G.scene === 'loading') {
+  if (G.scene === 'menu') {
+    drawBrawlBg(tAbs);
+  } else if (G.scene === 'loading') {
     drawBackground(null, tAbs);
   } else if (G.scene === 'replay') {
     repUpdate(fdt); drawFight(tAbs);
@@ -108,5 +110,5 @@ function frame(now) {
   if (consume) for (const k in pressed) delete pressed[k];
 }
 requestAnimationFrame(frame);
-showMenu();
+showTitle();
 window.__pb = { G, SET, CHARS, CHAR_BY_ID, talentsOf, applyHit, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };
