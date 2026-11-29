@@ -71,7 +71,7 @@ function showHelp() {
 // ---------------------------------------------------------------- PORTRAITS, FORMES, ÉVOLUTIONS
 function portraitEl(ch, shiny, cls) {
   const id = ch.custom ? ch.custom.head : ch.id;
-  const img = h('img', { class:cls || '', alt:'', src:BASE + 'portrait/' + id + (shiny ? '/0000/0001' : '') + '/Normal.png' });
+  const img = h('img', { class:cls || '', alt:'', loading:'lazy', decoding:'async', src:BASE + 'portrait/' + id + (shiny ? '/0000/0001' : '') + '/Normal.png' });
   img.onerror = function () {
     if (shiny && !this.__fb) { this.__fb = true; this.style.filter = 'hue-rotate(' + shinyHue(ch) + 'deg) saturate(1.2)'; this.src = BASE + 'portrait/' + id + '/Normal.png'; }
     else this.style.visibility = 'hidden';
@@ -103,7 +103,7 @@ const idxOf = r => (r && typeof r === 'object') ? makeCustom(r.h, r.b, r.t, r.n)
 
 function evoMenu(baseIdx) {
   const stages = familyChars(baseIdx), slot = S.slots[S.active];
-  let cur = [].concat(...stages).includes(slot.char) ? slot.char : baseIdx, shiny = !!slot.shiny;
+  let cur = [].concat(...stages).includes(slot.char) ? slot.char : baseIdx, shiny = !!slot.shiny, lock = !!slot.lock && [].concat(...stages).includes(slot.char);
   const modal = h('div', { class:'modal' });
   const render = () => {
     modal.innerHTML = '';
@@ -117,7 +117,11 @@ function evoMenu(baseIdx) {
     modal.appendChild(h('div', { class:'mbox' }, h('div', { class:'title sm' }, 'Choisir la forme'), chain,
       h('div', { class:'evoinfo' }, h('b', null, ch.name + (shiny ? ' ✨' : '')), h('div', null, 'Taille ' + ch.size + ' · poids ' + ch.weight + ' · vitesse ' + Math.round(ch.speed) + ' · style ' + ch.style), h('div', null, kitText(ch)), talentBlock(ch)),
       h('div', { class:'row' }, btn(shiny ? '✨ Chromatique : OUI' : '✨ Chromatique : non', () => { shiny = !shiny; render(); }, shiny ? 'go' : ''),
-        btn('Annuler', () => modal.remove()), btn('Valider', () => { modal.remove(); pickChar(cur, shiny); }, 'go big'))));
+        btn(lock ? '🔒 Stade verrouillé : OUI' : '🔓 Verrouiller ce stade : non', () => { lock = !lock; render(); }, lock ? 'go' : '')),
+      h('div', { class:'hint' }, 'Verrouiller : ce Pokémon garde cette forme, sans évolution en combat.'),
+      h('div', { class:'row' }, btn(favFind(ch.id) ? '★ Mettre à jour le favori' : '☆ Ajouter aux favoris', () => { favSet(ch.id, shiny, lock); render(); }, favFind(ch.id) ? 'go' : ''),
+        favFind(ch.id) ? btn('Retirer', () => { favDel(ch.id); render(); }, 'small') : null),
+      h('div', { class:'row' }, btn('Annuler', () => modal.remove()), btn('Valider', () => { modal.remove(); pickChar(cur, shiny, lock); }, 'go big'))));
   };
   render(); ui.appendChild(modal);
 }
@@ -207,15 +211,19 @@ function showSelect(mode) {
     BASE_FORMS.forEach((i, fi) => {
       const ch = CHARS[i];
       if (q && !FAMILIES[fi].some(st => st.some(id => norm(CHARS[CHAR_BY_ID[id]].name).includes(q)))) return;
+      if (S.tf && TYPE_OF[ch.id] !== S.tf) return;
+      if (S.favOnly && !famHasFav(fi)) return;
       const ow = owned(fi), cur = ow.length ? CHARS[S.slots[ow[0]].char] : ch, sh = ow.length && S.slots[ow[0]].shiny;
       roster.appendChild(h('button', { class:'cell', title:ch.name + (FAMILIES[fi].length > 1 ? ' (évolutions disponibles)' : ''), style:cellStyle(ow), onclick:() => evoMenu(i) },
-        portraitEl(cur, sh), h('span', null, cur.name + (sh ? ' ✨' : ''))));
+        portraitEl(cur, sh), h('span', null, cur.name + (sh ? ' ✨' : '')), favMark(cur, sh)));
     });
     roster.appendChild(h('button', { class:'cell rand', onclick:() => pickChar(randomForm(), Math.random() < .1) }, h('div', { class:'q' }, '🎲'), h('span', null, 'Aléatoire')));
   };
   fillGrid();
   const search = h('input', { type:'search', class:'search', placeholder:'🔎 Rechercher parmi ' + BASE_COUNT + ' formes…', oninput() { S.q = this.value; fillGrid(); } });
   search.value = S.q || '';
+  const typeSel = h('select', { class:'tsel', onchange() { S.tf = this.value; fillGrid(); } }, h('option', { value:'' }, 'Tous les types'), ...Object.keys(TYPE_COL).map(t => h('option', Object.assign({ value:t }, S.tf === t ? { selected:'selected' } : {}), t)));
+  const favBtn = h('button', { class:'btn small' + (S.favOnly ? ' go' : ''), onclick() { S.favOnly = !S.favOnly; this.classList.toggle('go', S.favOnly); fillGrid(); } }, '★ Favoris seulement');
 
   const cards = S.slots.map((s, i) => {
     if ((m === 'arcade' && i > 0) || (m === 'horde' && i > 1)) return null;
@@ -230,7 +238,7 @@ function showSelect(mode) {
     const lvl = s.kind === 'cpu' ? h('select', { onchange() { s.lvl = parseInt(this.value, 10); } }, ...LVL_NAMES.map((n, k) => k ? h('option', Object.assign({ value:k }, k === s.lvl ? { selected:'selected' } : {}), k + ' · ' + n) : null)) : null;
     return h('div', { class:'slot' + (S.active === i ? ' act' : '') + (s.kind === 'off' ? ' offslot' : ''), style:'border-color:' + PCOL[i], onclick:() => { if (editable(i)) { S.active = i; showSelect(); } } },
       h('div', { class:'sh', style:'color:' + PCOL[i] }, 'P' + (i + 1)), kindBtn, tbtn, lvl,
-      s.kind !== 'off' ? h('div', { class:'sn' }, ch ? ch.name + (s.shiny ? ' ✨' : '') + ' ' + talentIcons(ch) : (s.kind === 'remote' ? 'En attente…' : '—')) : null,
+      s.kind !== 'off' ? h('div', { class:'sn' }, ch ? ch.name + (s.shiny ? ' ✨' : '') + (s.lock ? ' 🔒' : '') + ' ' + talentIcons(ch) : (s.kind === 'remote' ? 'En attente…' : '—')) : null,
       ch ? portraitEl(ch, s.shiny, 'sp') : null);
   });
 
@@ -266,15 +274,15 @@ function showSelect(mode) {
     h('div', { class:'sel-slots slots' }, cards),
     h('div', { class:'sel-opts opts' }, stageSel, (m === 'arcade' || m === 'horde' || (m === 'host' && S.horde)) ? diffSel : stockSel, itemSel, teamSel, ffSel, tourSel, pubSel, (m === 'host' ? btn('📨 Inviter un ami', () => showInvitePicker(), 'small') : null),
       btn('⚙️ Réglages', () => showSettings('keys', () => showSelect()), 'small'), btn('🧬 Fusion', () => showFusion(() => showSelect()), 'small')),
-    h('div', { class:'sel-search' }, search, h('div', { class:'hint' }, 'Touchez un Pokémon : évolution et chromatique ✨ · 🎲 = hasard')),
+    h('div', { class:'sel-search' }, search, typeSel, favBtn, h('div', { class:'hint' }, 'Touchez un Pokémon : évolution, chromatique ✨, verrou 🔒 · ☆ = favori · 🎲 = hasard'), favBarEl()),
     roster,
     h('div', { class:'sel-foot row' }, btn('← Menu', showMenu), btn(startLabel, startFn, 'big go'))));
 }
 
-function pickChar(i, shiny) {
+function pickChar(i, shiny, lock) {
   if (!editable(S.active)) return;
-  S.slots[S.active].char = i; S.slots[S.active].shiny = !!shiny; void loadSprites(CHARS[i], !!shiny);
-  if (S.mode === 'guest') NET.send({ t:'pick', c:refOf(i), s:!!shiny });
+  S.slots[S.active].char = i; S.slots[S.active].shiny = !!shiny; S.slots[S.active].lock = !!lock; void loadSprites(CHARS[i], !!shiny);
+  if (S.mode === 'guest') NET.send({ t:'pick', c:refOf(i), s:!!shiny, l:!!lock });
   if (S.mode === 'host') lobbySend();
   showSelect();
 }
@@ -284,18 +292,18 @@ function startFromSelect() {
   const m = S.mode;
   const rc = () => randomForm();
   if (m === 'horde') {
-    const fs = []; S.slots.forEach((sl, i) => { if (sl.kind !== 'off') fs.push({ char:sl.char >= 0 ? sl.char : rc(), shiny:!!sl.shiny, kind:'human', slot:i, team:0 }); });
+    const fs = []; S.slots.forEach((sl, i) => { if (sl.kind !== 'off') fs.push({ char:sl.char >= 0 ? sl.char : rc(), shiny:!!sl.shiny, noEvo:!!sl.lock, kind:'human', slot:i, team:0 }); });
     for (let j = 0; j < 4; j++) fs.push({ char:CHAR_BY_ID['0025'], kind:'cpu', lvl:3, slot:9, team:1, hidden:true });
     launchMatch({ fighters:fs, stage:S.stage, stocks:3, mode:'horde', horde:true, teams:true, ff:false, diff:S.diff }); return;
   }
   if (m === 'tour') {
-    const parts = []; S.slots.forEach((sl, i) => { if (sl.kind !== 'off') parts.push({ name:sl.kind === 'human' ? 'J' + (i + 1) : 'CPU', kind:sl.kind, slot:i, char:sl.char >= 0 ? sl.char : rc(), shiny:!!sl.shiny, lvl:sl.lvl || SET.game.cpu }); });
+    const parts = []; S.slots.forEach((sl, i) => { if (sl.kind !== 'off') parts.push({ name:sl.kind === 'human' ? 'J' + (i + 1) : 'CPU', kind:sl.kind, slot:i, char:sl.char >= 0 ? sl.char : rc(), shiny:!!sl.shiny, noEvo:!!sl.lock, lvl:sl.lvl || SET.game.cpu }); });
     if (parts.length < 1) return; tourStart(parts, S.tsize, S.stage, S.stocks, false); return;
   }
   if (m === 'arcade') { startArcade(S.slots[0].char >= 0 ? S.slots[0].char : rc(), S.diff, S.slots[0].shiny); return; }
   if (m === 'versus') {
     const fs = [];
-    S.slots.forEach((s, i) => { if (s.kind !== 'off') fs.push({ char:s.char >= 0 ? s.char : rc(), shiny:!!s.shiny, kind:s.kind, lvl:s.lvl, slot:i, team:s.team || 0 }); });
+    S.slots.forEach((s, i) => { if (s.kind !== 'off') fs.push({ char:s.char >= 0 ? s.char : rc(), shiny:!!s.shiny, noEvo:!!s.lock, kind:s.kind, lvl:s.lvl, slot:i, team:s.team || 0 }); });
     if (fs.length < 2) { alert('Il faut au moins deux combattants.'); return; }
     if (S.teams && (!fs.some(x => x.team === 0) || !fs.some(x => x.team === 1))) { alert('Il faut au moins un combattant dans chaque équipe.'); return; }
     launchMatch({ fighters:fs, stage:S.stage, stocks:S.stocks, mode:'versus', teams:S.teams, ff:S.ff });
@@ -303,19 +311,19 @@ function startFromSelect() {
   }
   if (m === 'host' && S.horde) {
     const fs = [];
-    S.slots.forEach((sl, i) => { if (sl.kind === 'off' || sl.kind === 'cpu') return; fs.push({ char:sl.char >= 0 ? sl.char : rc(), shiny:!!sl.shiny, team:0, kind:i === 0 ? 'human' : 'remote', lvl:5, slot:i, conn:(NET.conns.find(c => c.slot === i) || {}).conn ? NET.conns.find(c => c.slot === i) : null }); });
+    S.slots.forEach((sl, i) => { if (sl.kind === 'off' || sl.kind === 'cpu') return; fs.push({ char:sl.char >= 0 ? sl.char : rc(), shiny:!!sl.shiny, noEvo:!!sl.lock, team:0, kind:i === 0 ? 'human' : 'remote', lvl:5, slot:i, conn:(NET.conns.find(c => c.slot === i) || {}).conn ? NET.conns.find(c => c.slot === i) : null }); });
     if (!fs.length) return;
     const E = Math.max(2, Math.min(4 + (fs.length > 2 ? 1 : 0), 8 - fs.length));
     for (let j = 0; j < E; j++) fs.push({ char:CHAR_BY_ID['0025'], kind:'cpu', lvl:3, slot:9, team:1, hidden:true });
     launchMatch({ fighters:fs, stage:S.stage, stocks:3, mode:'host', horde:true, teams:true, ff:false, diff:S.diff }); return;
   }
   if (m === 'host' && S.tour) {
-    const parts = []; S.slots.forEach((sl, i) => { if (sl.kind !== 'off') { const cn = NET.conns.find(c => c.slot === i); parts.push({ name:i === 0 ? 'Hôte' : sl.kind === 'remote' ? 'Joueur ' + (i + 1) : 'CPU', kind:i === 0 ? 'human' : (sl.kind === 'remote' ? 'remote' : 'cpu'), slot:i, char:sl.char >= 0 ? sl.char : rc(), shiny:!!sl.shiny, lvl:sl.lvl || 5, conn:cn || null }); } });
+    const parts = []; S.slots.forEach((sl, i) => { if (sl.kind !== 'off') { const cn = NET.conns.find(c => c.slot === i); parts.push({ name:i === 0 ? 'Hôte' : sl.kind === 'remote' ? 'Joueur ' + (i + 1) : 'CPU', kind:i === 0 ? 'human' : (sl.kind === 'remote' ? 'remote' : 'cpu'), slot:i, char:sl.char >= 0 ? sl.char : rc(), shiny:!!sl.shiny, noEvo:!!sl.lock, lvl:sl.lvl || 5, conn:cn || null }); } });
     tourStart(parts, S.tour, S.stage, S.stocks, true); return;
   }
   if (m === 'host') {
     const fs = [];
-    S.slots.forEach((sl, i) => { if (sl.kind !== 'off') fs.push({ char:sl.char >= 0 ? sl.char : rc(), shiny:!!sl.shiny, team:sl.team || 0, kind:i === 0 ? 'human' : (sl.kind === 'remote' ? 'remote' : 'cpu'), lvl:sl.lvl, slot:i, conn:(NET.conns.find(c => c.slot === i) || {}).conn ? NET.conns.find(c => c.slot === i) : null }); });
+    S.slots.forEach((sl, i) => { if (sl.kind !== 'off') fs.push({ char:sl.char >= 0 ? sl.char : rc(), shiny:!!sl.shiny, noEvo:!!sl.lock, team:sl.team || 0, kind:i === 0 ? 'human' : (sl.kind === 'remote' ? 'remote' : 'cpu'), lvl:sl.lvl, slot:i, conn:(NET.conns.find(c => c.slot === i) || {}).conn ? NET.conns.find(c => c.slot === i) : null }); });
     if (fs.length < 2) return;
     if (S.teams && (!fs.some(x => x.team === 0) || !fs.some(x => x.team === 1))) { alert('Il faut au moins un combattant dans chaque équipe.'); return; }
     launchMatch({ fighters:fs, stage:S.stage, stocks:S.stocks, mode:'host', teams:S.teams, ff:S.ff });

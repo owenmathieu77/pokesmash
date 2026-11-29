@@ -73,7 +73,7 @@ function hostConnClosed(c) {
 }
 function hostOnData(c, m) {
   if (m.t === 'pick') {
-    if (S && S.slots[c.slot]) { S.slots[c.slot].char = m.c < 0 ? -1 : idxOf(m.c); S.slots[c.slot].shiny = !!m.s; lobbySend(); if (G.scene === 'menu') showSelect(); }
+    if (S && S.slots[c.slot]) { S.slots[c.slot].char = m.c < 0 ? -1 : idxOf(m.c); S.slots[c.slot].shiny = !!m.s; S.slots[c.slot].lock = !!m.l; lobbySend(); if (G.scene === 'menu') showSelect(); }
   } else if (m.t === 'in') {
     const f = G.fighters.find(x => x.conn === c); if (!f || f.kind !== 'remote') return;
     const i = unpackInput(m.b), n = f.netIn;

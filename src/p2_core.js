@@ -493,7 +493,7 @@ function stepFighter(f, inp, dt) {
   const ch = f.ch;
   f.inv = Math.max(0, f.inv - dt); f.ledgeCd = Math.max(0, f.ledgeCd - dt); f.atkHold = inp.atk ? f.atkHold + dt : 0; f.st += dt; f.dropT = Math.max(0, f.dropT - dt); f.fast = false;
   for (const k in f.cds) f.cds[k] = Math.max(0, f.cds[k] - dt);
-  if (SET.game.evo !== 'off' && G.hitstop <= 0 && ['free', 'hurt', 'attack', 'shield', 'stun', 'dodge'].includes(f.state)) {
+  if (SET.game.evo !== 'off' && !f.noEvo && G.hitstop <= 0 && ['free', 'hurt', 'attack', 'shield', 'stun', 'dodge'].includes(f.state)) {
     const e = evoInfo(f);
     if (e) {
       if (!f.evoPre && f.pct >= e.thr - 25) { f.evoPre = true; e.next.slice(0, 3).forEach(i => void loadSprites(CHARS[i], f.shiny)); }
