@@ -30,7 +30,8 @@ function drawPortrait(im, x, y, s) {
 }
 function pickAnim(sp, names) { if (!sp) return null; for (const n of names) if (sp.anims[n]) return sp.anims[n]; return null; }
 function animFor(f) {
-  if (G.scene === 'over' && f.idx === G.winner) return { n:['Pose','Idle'], mode:'loop' };
+  if (G.scene === 'over' && isWinnerF(f)) return { n:['Pose', 'Hop', 'Idle'], mode:'loop' };
+  if (G.cd > 0 && G.scene === 'fight' && f.state === 'free') return { n:['Pose', 'Hop', 'Idle'], mode:'loop' };
   switch (f.state) {
     case 'hurt':    return { n:['Hurt','Pain','Cringe','Idle'], mode:'loop' };
     case 'stun':    return { n:['Pain','LostBalance','Hurt','Cringe'], mode:'loop' };
@@ -55,8 +56,9 @@ function updateCamera(dt) {
   const bd = G.stage.bounds, pts = G.fighters.filter(f => f.state !== 'dead' && f.stocks > 0).map(f => [f.x, f.y - f.ch.h / 2]);
   if (G.ball) pts.push([G.ball.x, G.ball.y]);                   // la Boule Smash reste toujours visible
   let tx = 0, ty = -150, z = .6;
-  const cn = G.cine && G.cine.t > 0 ? G.fighters[G.cine.idx] : (G.evo && G.evo.t > 0 ? G.fighters[G.evo.idx] : null);
+  const cn = G.cine && G.cine.t > 0 ? G.fighters[G.cine.idx] : (G.evo && G.evo.t > 0 ? G.fighters[G.evo.idx] : null), kc = koCamTarget();
   if (cn) { tx = cn.x; ty = cn.y - cn.ch.h / 2; z = 1.15; }
+  else if (kc) { tx = kc.x; ty = kc.y; z = kc.z; }
   else if (SET.game.camera && pts.length) {
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
@@ -140,10 +142,10 @@ function drawFighter(f) {
   if (f.state === 'attack' && f.move && f.move.hs !== undefined && f.mt >= f.move.hs && f.mt <= f.move.he) {
     const b = f.move.box, bx = f.face > 0 ? f.x + b.x : f.x - b.x - b.w;
     if (f.move.kind === 'beam') { ctx.fillStyle = ch.color + 'bb'; ctx.fillRect(bx, f.y + b.y, b.w, b.h); ctx.fillStyle = '#ffffffcc'; ctx.fillRect(bx, f.y + b.y + b.h * .3, b.w, b.h * .4); }
-    else if (SET.game.hitboxes) { ctx.strokeStyle = 'rgba(255,60,60,.9)'; ctx.lineWidth = 2; ctx.strokeRect(bx, f.y + b.y, b.w, b.h); }
+    else if ((SET.game.hitboxes || (G.train && G.train.boxes))) { ctx.strokeStyle = 'rgba(255,60,60,.9)'; ctx.lineWidth = 2; ctx.strokeRect(bx, f.y + b.y, b.w, b.h); }
     else { ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 2; ctx.strokeRect(bx, f.y + b.y, b.w, b.h); }
   }
-  if (SET.game.hitboxes) { ctx.strokeStyle = 'rgba(80,255,80,.8)'; ctx.lineWidth = 1; ctx.strokeRect(f.x - ch.w / 2, f.y - ch.h, ch.w, ch.h); }
+  if ((SET.game.hitboxes || (G.train && G.train.boxes))) { ctx.strokeStyle = 'rgba(80,255,80,.8)'; ctx.lineWidth = 1; ctx.strokeRect(f.x - ch.w / 2, f.y - ch.h, ch.w, ch.h); }
   const col = tcol(f), ty = f.y - ch.h - 22;
   ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(f.x, ty + 12); ctx.lineTo(f.x - 7, ty); ctx.lineTo(f.x + 7, ty); ctx.fill();
   ctx.font = 'bold 12px system-ui,sans-serif'; ctx.textAlign = 'center';
@@ -182,22 +184,23 @@ function drawHud() {
   fs.forEach((f, i) => {
     const x = x0 + i * (pw + gap);
     ctx.fillStyle = 'rgba(8,10,24,.72)'; ctx.beginPath(); ctx.roundRect(x, y, pw, 72, 12); ctx.fill();
-    ctx.strokeStyle = tcol(f); ctx.lineWidth = 2; ctx.stroke();
+    hudFrame(f, x, y, pw);
     const pt = getPortrait(f.ch, f.shiny), ps = compact ? 52 : 60;
     if (pt) drawPortrait(pt, x + 8, y + 8, ps); else { ctx.fillStyle = f.ch.color; ctx.fillRect(x + 8, y + 8, ps, ps); }
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = 'bold ' + (compact ? 12 : 15) + 'px system-ui,sans-serif';
     ctx.fillText((f.kind === 'cpu' ? 'CPU ' + f.lvl : 'P' + (f.idx + 1)) + ' · ' + f.ch.name + (f.shiny ? ' ✨' : '') + ' ' + talentIcons(f.ch), x + ps + 16, y + 20);
     const kk = clamp(f.pct / 160, 0, 1);
-    ctx.fillStyle = `rgb(255,${Math.round(255 - 200 * kk)},${Math.round(255 - 215 * kk)})`;
+    ctx.fillStyle = dmgColor(f);
     ctx.font = 'bold ' + (compact ? 28 : 34) + 'px system-ui,sans-serif';
     ctx.fillText(Math.floor(f.pct) + '%', x + ps + 16, y + 58);
-    const ms = Math.max(1, f.maxStocks || 3);
+    const ms = f.stocks > 9 ? 0 : Math.max(1, Math.min(6, f.maxStocks || 3)); if (f.stocks > 9) { ctx.fillStyle = f.ch.color; ctx.font = 'bold 22px system-ui,sans-serif'; ctx.textAlign = 'right'; ctx.fillText('∞', x + pw - 14, y + 44); ctx.textAlign = 'left'; }
     for (let s = 0; s < ms; s++) {
       ctx.fillStyle = s < f.stocks ? f.ch.color : 'rgba(255,255,255,.15)';
       ctx.beginPath(); ctx.arc(x + pw - 16 - s * 16, y + 38, 6, 0, Math.PI * 2); ctx.fill();
     }
     ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(x + pw - 76, y + 56, 62, 6);
     ctx.fillStyle = '#9fd8ff'; ctx.fillRect(x + pw - 76, y + 56, 62 * clamp(f.shield / 100, 0, 1), 6);
+    drawTalentRings(f, x, y, pw);
     if (f.ult > 0 || f.ultReady) {
       const bx0 = x + ps + 16, bw = pw - ps - 30; ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(bx0, y + 64, bw, 5);
       ctx.fillStyle = f.ultReady ? `hsl(${(performance.now() / 3) % 360},100%,60%)` : '#ffd93b'; ctx.fillRect(bx0, y + 64, bw * (f.ultReady ? 1 : f.ult / 100), 5);
@@ -218,7 +221,7 @@ function drawHudMini(fs) {                              // 5 à 8 combattants : 
     ctx.fillText((f.kind === 'cpu' ? 'CPU' : 'P' + (f.idx + 1)) + (f.shiny ? '✨' : ''), x + 42, y + 14);
     ctx.font = '9px system-ui,sans-serif'; ctx.fillStyle = '#cfd6ff'; ctx.fillText(f.ch.name.slice(0, 9), x + 42, y + 26);
     const kk = clamp(f.pct / 160, 0, 1); ctx.fillStyle = `rgb(255,${Math.round(255 - 200 * kk)},${Math.round(255 - 215 * kk)})`; ctx.font = 'bold 18px system-ui,sans-serif'; ctx.fillText(Math.floor(f.pct) + '%', x + 6, y + 56);
-    const ms = Math.max(1, f.maxStocks || 3);
+    const ms = f.stocks > 9 ? 0 : Math.max(1, Math.min(6, f.maxStocks || 3));
     for (let s = 0; s < ms; s++) { ctx.fillStyle = s < f.stocks ? f.ch.color : 'rgba(255,255,255,.15)'; ctx.beginPath(); ctx.arc(x + pw - 8 - s * 9, y + 54, 3.6, 0, Math.PI * 2); ctx.fill(); }
     ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(x + 42, y + 32, pw - 48, 4); ctx.fillStyle = '#9fd8ff'; ctx.fillRect(x + 42, y + 32, (pw - 48) * clamp(f.shield / 100, 0, 1), 4);
     if (f.ult > 0 || f.ultReady) { ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(x + 42, y + 39, pw - 48, 3); ctx.fillStyle = f.ultReady ? `hsl(${(performance.now() / 3) % 360},100%,60%)` : '#ffd93b'; ctx.fillRect(x + 42, y + 39, (pw - 48) * (f.ultReady ? 1 : f.ult / 100), 3); }
@@ -242,7 +245,7 @@ function drawHints() {
 function drawFight(t) {
   updateCamera(fdt);
   const def = G.stage;
-  drawBackground(def, t);
+  drawBackground(def, t); drawCrowd(def, t); victoryBack(t);
   if (G.darkT > 0) { G.darkT -= fdt; ctx.fillStyle = `rgba(8,0,24,${.55 * Math.min(1, G.darkT / .4)})`; ctx.fillRect(0, 0, W, H); }
   ctx.save();
   ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
@@ -250,19 +253,20 @@ function drawFight(t) {
   worldBack(def, t);
   for (const p of G.plats) drawPlat(p, def, t);
   for (const it of G.items) drawItem(it, t);
-  for (const f of G.fighters) drawFighter(f);
-  for (const p of G.projs) drawProj(p);
+  drawRuleWorld(t);
+  for (const f of G.fighters) { drawAura(f); cosmTrail(f); if (f.ghostT > 0) ctx.globalAlpha = .4; drawFighter(f); ctx.globalAlpha = 1; if (f.boss && !f.hidden && f.state !== 'dead') drawBossMark(f); }
+  for (const p of G.projs) { drawProj(p); projTrail(p); }
   for (const hz of G.hazards) drawHazard(hz, t);
   if (G.ball) drawBall(G.ball, t);
-  for (const s of G.sparks) { ctx.globalAlpha = clamp(s.life / s.max, 0, 1); ctx.fillStyle = s.color; ctx.fillRect(s.x, s.y, s.r, s.r); }
-  ctx.globalAlpha = 1;
+  drawSparks();
   ctx.textAlign = 'center';
-  for (const tx of G.texts) { ctx.globalAlpha = clamp(tx.life / tx.max * 1.5, 0, 1); ctx.font = 'bold 16px system-ui,sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(tx.text, tx.x, tx.y); ctx.fillStyle = tx.color; ctx.fillText(tx.text, tx.x, tx.y); }
+  for (const tx of G.texts) { ctx.globalAlpha = clamp(tx.life / tx.max * 1.5, 0, 1); ctx.font = 'bold ' + (tx.size || 16) + 'px system-ui,sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(tx.text, tx.x, tx.y); ctx.fillStyle = tx.color; ctx.fillText(tx.text, tx.x, tx.y); }
   ctx.globalAlpha = 1;
+  drawLights();
   worldFront(def, t);
   ctx.restore();
-  drawPost(def);
-  drawWind(); drawCine(); drawEvo(); drawBanner();
+  drawForeground(def, t); drawPost(def); drawWeather(def, t);
+  drawWind(); drawCine(); drawEvo(); drawBanner(); drawCinema(); drawIntro(); victoryFront(t); drawRuleHud(); drawTrainHud();
   drawHud();
   ctx.textAlign = 'center';
   if (G.go > 0) G.go -= fdt;

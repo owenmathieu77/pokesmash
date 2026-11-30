@@ -137,7 +137,7 @@ async function guestStart(m) {
   const ci = m.chars.map(idxOf), sh = m.sh || [];
   const sps = await loadSpritesFast(ci.map((c, i) => ({ ch:CHARS[c], shiny:!!sh[i] })), 7000);
   const fighters = ci.map((c, i) => ({ team:m.tm ? m.tm[i] : 0, char:c, shiny:!!sh[i], kind:i === m.you ? 'human' : (m.kinds[i] === 'c' ? 'cpu' : 'remote'), lvl:(m.lv && m.lv[i]) || 5, slot:i, hidden:!!(m.hd && m.hd[i]) }));
-  setupMatch({ fighters, stocks:m.stocks, mode:'guest', teams:!!m.tm, ff:!!m.ff, horde:!!m.hz, diff:m.df }, m.stage, sps);
+  setupMatch({ fighters, stocks:m.stocks, mode:'guest', teams:!!m.tm, ff:!!m.ff, horde:!!m.hz, diff:m.df, rule:m.ru }, m.stage, sps);
   G.net = 'guest'; G.me = m.you; NET.send({ t:'ready' });
 }
 
@@ -146,12 +146,12 @@ function makeSnap() {
   const r = (v, d) => +v.toFixed(d);
   return { t:'s',
     f:G.fighters.map(f => [r(f.x, 1), r(f.y, 1), Math.round(f.vx), Math.round(f.vy), f.face, r(f.pct, 1), f.stocks, f.state, f.mname, r(f.mt, 3), f.grounded ? 1 : 0, r(f.inv, 2), Math.round(f.shield), r(f.buff, 1), f.ghost,
-            f.held || 0, (f.buff > 0 ? 1 : 0) | (f.haste > 0 ? 2 : 0) | (f.barrier > 0 ? 4 : 0) | (f.star > 0 ? 8 : 0) | (f.giant > 0 ? 16 : 0) | (f.frozen > 0 ? 32 : 0) | (f.regen > 0 ? 64 : 0) | (f.jumpB > 0 ? 128 : 0), f.uses | 0, f.ultReady ? 101 : Math.round(f.ult), f.status === 'burn' ? 1 : f.status === 'para' ? 2 : f.status === 'poison' ? 3 : 0, Math.round(f.charge * 100)]),
+            f.held || 0, (f.buff > 0 ? 1 : 0) | (f.haste > 0 ? 2 : 0) | (f.barrier > 0 ? 4 : 0) | (f.star > 0 ? 8 : 0) | (f.giant > 0 ? 16 : 0) | (f.frozen > 0 ? 32 : 0) | (f.regen > 0 ? 64 : 0) | (f.jumpB > 0 ? 128 : 0), f.uses | 0, f.ultReady ? 101 : Math.round(f.ult), f.status === 'burn' ? 1 : f.status === 'para' ? 2 : f.status === 'poison' ? 3 : 0, Math.round(f.charge * 100), Math.round((f.talCd || 0) * 10), Math.round((f.archCd || 0) * 10)]),
     p:G.projs.map(p => [Math.round(p.x), Math.round(p.y), p.r, p.p.color || p.owner.ch.color, p.mine ? 1 : p.item ? 2 + ITEM_KEYS.indexOf(p.item) : 0, r(p.life / p.max, 2)]),
     i:G.items.map(it => [Math.round(it.x), Math.round(it.y), ITEM_KEYS.indexOf(it.type), r(it.life, 1)]),
     z:G.hazards.map(h => [HZK.indexOf(h.kind), Math.round(h.x), Math.round(h.y), Math.round(h.w), Math.round(h.h), h.ring ? Math.round(h.r0 + (h.r1 - h.r0) * Math.min(1, h.t / h.life)) : 0, r(h.t, 2), r(h.life, 2), r(Math.max(0, h.delay), 2), h.color, h.face || 1, r(h.age, 2)]),
     b:G.ball ? [Math.round(G.ball.x), Math.round(G.ball.y), G.ball.hp, r(G.ball.flash, 2)] : 0,
-    v:[G.env.lavaY === null ? null : Math.round(G.env.lavaY), G.env.wind || 0], hd:G.horde ? [G.horde.wave, G.horde.score, G.horde.kills, G.horde.state === 'prep' ? 1 : 0, Math.ceil(G.horde.t)] : 0, e:[], tm:r(G.time, 2), cd:r(G.cd, 2) };
+    v:[G.env.lavaY === null ? null : Math.round(G.env.lavaY), G.env.wind || 0], ru:G.rule !== 'normal' ? ruleSnap() : 0, hd:G.horde ? [G.horde.wave, G.horde.score, G.horde.kills, G.horde.state === 'prep' ? 1 : 0, Math.ceil(G.horde.t)] : 0, e:[], tm:r(G.time, 2), cd:r(G.cd, 2) };
 }
 function sendSnap() {
   const snap = makeSnap(); snap.e = netEvents; netEvents = [];
@@ -164,7 +164,7 @@ function applySnap(m) {
     f.tx = a[0]; f.ty = a[1]; f.vx = a[2]; f.vy = a[3]; f.face = a[4]; f.pct = a[5]; f.stocks = a[6]; f.state = a[7]; f.mname = a[8]; f.mt = a[9];
     f.grounded = !!a[10]; f.inv = a[11]; f.shield = a[12]; f.ghost = a[14]; f.held = a[15] || null;
     f.buff = (a[16] & 1) ? 1 : 0; f.haste = (a[16] & 2) ? 1 : 0; f.barrier = (a[16] & 4) ? 1 : 0; f.star = (a[16] & 8) ? 1 : 0;
-    f.giant = (a[16] & 16) ? 1 : 0; f.frozen = (a[16] & 32) ? 1 : 0; f.regen = (a[16] & 64) ? 1 : 0; f.jumpB = (a[16] & 128) ? 1 : 0; f.uses = a[17] || 0; f.ultReady = (a[18] || 0) > 100; f.ult = Math.min(100, a[18] || 0); f.status = [null, 'burn', 'para', 'poison'][a[19] || 0]; f.charge = (a[20] || 0) / 100;
+    f.giant = (a[16] & 16) ? 1 : 0; f.frozen = (a[16] & 32) ? 1 : 0; f.regen = (a[16] & 64) ? 1 : 0; f.jumpB = (a[16] & 128) ? 1 : 0; f.uses = a[17] || 0; f.ultReady = (a[18] || 0) > 100; f.ult = Math.min(100, a[18] || 0); f.status = [null, 'burn', 'para', 'poison'][a[19] || 0]; f.charge = (a[20] || 0) / 100; f.talCd = (a[21] || 0) / 10; f.archCd = (a[22] || 0) / 10;
     f.move = (f.state === 'attack' && f.ch.moves[f.mname]) ? f.ch.moves[f.mname] : null;
     if (f.x === undefined || Math.abs(f.tx - f.x) > 90 || Math.abs(f.ty - f.y) > 90) { f.x = f.tx; f.y = f.ty; }
   });
@@ -173,9 +173,10 @@ function applySnap(m) {
   G.ball = m.b ? { x:m.b[0], y:m.b[1], hp:m.b[2], hpMax:5, flash:m.b[3] } : null;
   G.items = (m.i || []).map(a => ({ x:a[0], y:a[1], type:ITEM_KEYS[a[2]] || 'heal', life:a[3], landed:true }));
   for (const e of m.e) {
-    if (e[0] === 'sp') fxSparks(e[1], e[2], e[3], e[4], e[5]); else if (e[0] === 'sf') sfx(e[1]); else if (e[0] === 'sk') G.shake = Math.max(G.shake, e[1]); else if (e[0] === 'tx') fxText(e[1], e[2], e[3], e[4]); else if (e[0] === 'dk') G.darkT = e[1]; else if (e[0] === 'wv') { const f = G.fighters[e[1]]; if (f) { if (e[4]) { f.hidden = true; f.stocks = 0; f.state = 'dead'; } else { f.shiny = !!e[3]; f.hidden = false; f.team = 1; f.giant = e[5] ? 1e9 : 0; swapChar(f, idxOf(e[2])); } } } else if (e[0] === 'bn') G.banner = { t:2.6, text:e[1], sub:e[2] || '' }; else if (e[0] === 'ev') { const f = G.fighters[e[1]]; if (f) { const old = f.ch.name; swapChar(f, e[2]); if (e[3] !== 0 && f.ch.name !== old) { G.hitstop = 0; G.evo = { t:.85, max:.85, idx:e[1], from:old, to:f.ch.name }; sfx('evo'); } } } else if (e[0] === 'ci') { G.cine = { t:.9, max:.9, name:e[1], color:e[2], idx:e[3], who:e[4] }; sfx('ult'); }
+    if (e[0] === 'sp') fxSparks(e[1], e[2], e[3], e[4], e[5]); else if (e[0] === 'sf') sfx(e[1]); else if (e[0] === 'sk') G.shake = Math.max(G.shake, e[1]); else if (e[0] === 'tx') fxText(e[1], e[2], e[3], e[4]); else if (e[0] === 'dk') G.darkT = e[1]; else if (e[0] === 'bp') { const f = G.fighters[e[1]]; if (f) f.phase = e[2]; } else if (e[0] === 'te') fxTypeLocal(e[1], e[2], e[3], e[4], e[5]); else if (e[0] === 'kc') G.koCam = { x:e[1], y:e[2], t:e[3] ? 1.9 : .85, max:e[3] ? 1.9 : .85, final:!!e[3] }; else if (e[0] === 'wv') { const f = G.fighters[e[1]]; if (f) { if (e[4]) { f.hidden = true; f.stocks = 0; f.state = 'dead'; } else { f.shiny = !!e[3]; f.hidden = false; f.team = 1; f.giant = e[5] ? 1e9 : 0; f.boss = !!e[5]; swapChar(f, idxOf(e[2])); } } } else if (e[0] === 'bn') G.banner = { t:2.6, text:e[1], sub:e[2] || '' }; else if (e[0] === 'ev') { const f = G.fighters[e[1]]; if (f) { const old = f.ch.name; swapChar(f, e[2]); if (e[3] !== 0 && f.ch.name !== old) { G.hitstop = 0; G.evo = { t:.85, max:.85, idx:e[1], from:old, to:f.ch.name }; sfx('evo'); } } } else if (e[0] === 'ci') { G.cine = { t:.9, max:.9, name:e[1], color:e[2], idx:e[3], who:e[4] }; sfx('ult'); }
   }
   if (m.v) { G.env.lavaY = m.v[0]; G.env.wind = m.v[1]; }
+  if (m.ru) ruleApply(m.ru);
   if (m.hd && G.horde) Object.assign(G.horde, { wave:m.hd[0], score:m.hd[1], kills:m.hd[2], state:m.hd[3] ? 'prep' : 'fight', t:m.hd[4] });
   G.time = m.tm;
   if (G.cd > 0 && m.cd <= 0) G.go = .7;

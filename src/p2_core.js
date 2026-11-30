@@ -6,21 +6,21 @@ const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h 
 const bodyRect = f => { const s = f.giant > 0 ? 1.3 : 1; return { x:f.x - f.ch.w * s / 2, y:f.y - f.ch.h * s, w:f.ch.w * s, h:f.ch.h * s }; };
 
 // ================================================================ PARAMÈTRES (sauvegardés dans le navigateur)
-const KEYACTIONS = ['left','right','up','down','jump','attack','special','shield','grab'];
-const ACTION_LABELS = { left:'Gauche', right:'Droite', up:'Haut', down:'Bas', jump:'Saut', attack:'Attaque', special:'Spécial', shield:'Bouclier', grab:'Grab' };
-const NOKEYS = () => ({ left:['',''], right:['',''], up:['',''], down:['',''], jump:['',''], attack:['',''], special:['',''], shield:['',''], grab:['',''] });
+const KEYACTIONS = ['left','right','up','down','jump','attack','special','shield','grab','talent'];
+const ACTION_LABELS = { left:'Gauche', right:'Droite', up:'Haut', down:'Bas', jump:'Saut', attack:'Attaque', special:'Spécial', shield:'Bouclier', grab:'Grab', talent:'Talent actif' };
+const NOKEYS = () => ({ left:['',''], right:['',''], up:['',''], down:['',''], jump:['',''], attack:['',''], special:['',''], shield:['',''], grab:['',''], talent:['',''] });
 const DEFAULTS = {
   keys:[
-    { left:['KeyA',''], right:['KeyD',''], up:['KeyW',''], down:['KeyS',''], jump:['KeyW',''], attack:['KeyF',''], special:['KeyG',''], shield:['KeyH',''], grab:['KeyT',''] },
-    { left:['ArrowLeft',''], right:['ArrowRight',''], up:['ArrowUp',''], down:['ArrowDown',''], jump:['ArrowUp',''], attack:['KeyK','Numpad1'], special:['KeyL','Numpad2'], shield:['Semicolon','Numpad3'], grab:['KeyO','Numpad4'] },
+    { left:['KeyA',''], right:['KeyD',''], up:['KeyW',''], down:['KeyS',''], jump:['KeyW',''], attack:['KeyF',''], special:['KeyG',''], shield:['KeyH',''], grab:['KeyT',''], talent:['KeyY',''] },
+    { left:['ArrowLeft',''], right:['ArrowRight',''], up:['ArrowUp',''], down:['ArrowDown',''], jump:['ArrowUp',''], attack:['KeyK','Numpad1'], special:['KeyL','Numpad2'], shield:['Semicolon','Numpad3'], grab:['KeyO','Numpad4'], talent:['KeyI','Numpad5'] },
     NOKEYS(), NOKEYS(),
   ],
   // Manette : 'b12' = bouton 12, 'a0-' = axe 0 vers le négatif, 'a0+' = axe 0 vers le positif.
-  pad:{ left:['b14','a0-'], right:['b15','a0+'], up:['b12','a1-'], down:['b13','a1+'], jump:['b0','b3'], attack:['b2'], special:['b1'], shield:['b4','b6','b7'], grab:['b5'], dead:.3, flick:false, start:0 },
+  pad:{ left:['b14','a0-'], right:['b15','a0+'], up:['b12','a1-'], down:['b13','a1+'], jump:['b0','b3'], attack:['b2'], special:['b1'], shield:['b4','b6'], grab:['b5'], talent:['b7'], dead:.3, flick:false, start:0 },
   touch:{ mode:'auto', size:1, opacity:.65, left:false, flick:false, vib:true, grabBtn:true },
   audio:{ vol:.7, music:.5 },
   net:{ nick:'', server:'' },
-  game:{ items:'normal', itemTypes:{}, shake:true, hitboxes:false, hints:true, stocks:3, cpu:5, camera:true, quality:'auto', fps:false, smash:'both', evo:'on' },
+  game:{ items:'normal', itemTypes:{}, shake:true, hitboxes:false, hints:true, stocks:3, cpu:5, camera:true, quality:'auto', fps:false, smash:'both', evo:'on', types:'on' },
 };
 function mergeInto(a, b) {
   for (const k in b) {
@@ -131,7 +131,7 @@ function touchSet(action, down) {
   if (down && !keys[code]) pressed[code] = true;
   keys[code] = down;
 }
-function blank() { return { left:false, right:false, up:false, down:false, shield:false, atk:false, jmp:false, pJump:false, pDown:false, pAttack:false, pSpecial:false, pLeft:false, pRight:false, pGrab:false }; }
+function blank() { return { left:false, right:false, up:false, down:false, shield:false, atk:false, jmp:false, pJump:false, pDown:false, pAttack:false, pSpecial:false, pLeft:false, pRight:false, pGrab:false, pTalent:false }; }
 const codesFor = (p, a) => ((SET.keys[p] && SET.keys[p][a]) || []).filter(Boolean).concat(['Pad' + p + a], p === 0 ? ['Touch_' + a] : []);
 function readInput(slots) {
   const inp = blank();
@@ -140,11 +140,11 @@ function readInput(slots) {
     inp.left = inp.left || h('left'); inp.right = inp.right || h('right'); inp.up = inp.up || h('up'); inp.down = inp.down || h('down');
     inp.shield = inp.shield || h('shield'); inp.atk = inp.atk || h('attack'); inp.jmp = inp.jmp || h('jump');
     inp.pJump = inp.pJump || e('jump'); inp.pDown = inp.pDown || e('down'); inp.pAttack = inp.pAttack || e('attack');
-    inp.pSpecial = inp.pSpecial || e('special'); inp.pLeft = inp.pLeft || e('left'); inp.pRight = inp.pRight || e('right'); inp.pGrab = inp.pGrab || e('grab');
+    inp.pSpecial = inp.pSpecial || e('special'); inp.pLeft = inp.pLeft || e('left'); inp.pRight = inp.pRight || e('right'); inp.pGrab = inp.pGrab || e('grab'); inp.pTalent = inp.pTalent || e('talent');
   }
   return inp;
 }
-const EDGES = ['pJump','pDown','pAttack','pSpecial','pLeft','pRight','pGrab'];
+const EDGES = ['pJump','pDown','pAttack','pSpecial','pLeft','pRight','pGrab','pTalent'];
 const HELD = ['left','right','up','down','shield','atk','jmp'];
 function packInput(i) { let b = 0, k = 0; for (const n of HELD) { if (i[n]) b |= 1 << k; k++; } for (const n of EDGES) { if (i[n]) b |= 1 << k; k++; } return b; }
 function unpackInput(b) { const i = blank(); let k = 0; for (const n of HELD) { i[n] = !!(b & (1 << k)); k++; } for (const n of EDGES) { i[n] = !!(b & (1 << k)); k++; } return i; }
@@ -315,7 +315,7 @@ const portraitURL = ch => BASE + 'portrait/' + ch.id + '/Normal.png';
 // ================================================================ ÉTAT DE PARTIE
 const G = {
   mode:'none', net:null, scene:'menu', stage:null, plats:[], time:0,
-  fighters:[], projs:[], sparks:[], items:[], texts:[], rain:null, itemT:8, itemsMode:null, gravM:1, env:{ lavaY:null, wind:0 }, banner:null, horde:null, teamMode:false, ff:false, winTeam:-1, darkT:0, evo:null, hazards:[], ball:null, ballT:24, cine:null, hitstop:0, shake:0, winner:-1, endT:0, paused:false,
+  fighters:[], projs:[], sparks:[], items:[], texts:[], rain:null, itemT:8, itemsMode:null, rule:'normal', R:null, train:null, gravM:1, env:{ lavaY:null, wind:0 }, banner:null, horde:null, teamMode:false, ff:false, winTeam:-1, darkT:0, evo:null, hazards:[], ball:null, ballT:24, cine:null, hitstop:0, shake:0, winner:-1, endT:0, paused:false,
   warn:false, cd:0, go:0, ping:0, stepN:0, arcade:null, cfg:null, onEnd:null, localIn:[], t0:0,
 };
 let netEvents = [];
@@ -329,14 +329,14 @@ function fxSparks(x, y, color, n, spd) {
 }
 function fxSfx(n) { sfx(n); if (G.net === 'host') netEvents.push(['sf', n]); }
 function fxShake(v) { if (!SET.game.shake) return; G.shake = Math.max(G.shake, v); if (G.net === 'host') netEvents.push(['sk', v]); }
-function fxText(x, y, text, color) { G.texts.push({ x, y, text, color:color || '#fff', life:1.1, max:1.1 }); if (G.net === 'host') netEvents.push(['tx', Math.round(x), Math.round(y), text, color || '#fff']); }
+function fxText(x, y, text, color, size) { G.texts.push({ x, y, text, color:color || '#fff', life:1.1, max:1.1, size }); if (G.net === 'host') netEvents.push(['tx', Math.round(x), Math.round(y), text, color || '#fff']); }
 
 function makeFighter(idx, ch, kind, lvl, sp, x, y, stocks) {
   return {
     idx, ch, kind, lvl, sp, x, y, vx:0, vy:0, face:x < 0 ? 1 : -1, pct:0, stocks, maxStocks:stocks, state:'free', st:0,
     grounded:true, onSoft:false, plat:null, airJumps:ch.air, dropT:0, inv:1.2, move:null, mname:'', mt:0,
     hitSet:null, fired:false, usedRec:false, cds:{ nb:0, sb:0, db:0 }, hurtT:0, dead:0, fast:false, shield:100,
-    tal:talentsOf(ch), calm:0, comboN:0, comboT:0, mom:0, slowT:0, xj:false, focusT:0, still:0, hidden:false, noShield:false, noSpecial:false, spdM:1, evoShift:0, team:-1, status:null, statusT:0, statusTick:0, charge:0, cm:1, atkHold:0, ledge:null, ledgeT:0, ledgeCd:0, baseCh:null, baseSp:null, evoPre:false, dmgM:1, ult:0, ultReady:false, ultDef:null, ultF:{}, buff:0, haste:0, barrier:0, star:0, held:null, uses:0, giant:0, regen:0, jumpB:0, coyote:0, frozen:0, shiny:false, buf:{}, holdT:0, holdTarget:null, heldBy:null, stunT:0, dodgeV:0, lastRe:0, teled:false, teleDir:null, ghost:0,
+    tal:talentsOf(ch), arch:archIdOf(ch), talCd:0, archCd:0, efT:0, assT:0, armorT:0, frenzyT:0, charging:0, boss:false, phase:0, calm:0, comboN:0, comboT:0, mom:0, slowT:0, xj:false, focusT:0, still:0, hidden:false, noShield:false, noSpecial:false, spdM:1, evoShift:0, team:-1, status:null, statusT:0, statusTick:0, charge:0, cm:1, atkHold:0, ledge:null, ledgeT:0, ledgeCd:0, baseCh:null, baseSp:null, evoPre:false, dmgM:1, ult:0, ultReady:false, ultDef:null, ultF:{}, buff:0, haste:0, barrier:0, star:0, held:null, uses:0, giant:0, regen:0, jumpB:0, coyote:0, frozen:0, shiny:false, buf:{}, holdT:0, holdTarget:null, heldBy:null, stunT:0, dodgeV:0, lastRe:0, teled:false, teleDir:null, ghost:0,
     at:0, akey:'', ai:kind === 'cpu' ? { cool:.6, jc:0, react:.2, shT:0, hold:0 } : null, netIn:blank(), countered:false,
   };
 }
@@ -356,6 +356,7 @@ function launch(victim, att, dmg, base, gr, ang, dirSign, px, py, quiet) {
   if (victim.barrier > 0) kb *= .7;
   if (victim.giant > 0) kb *= .78;
   if (hasT(victim, 'heavy')) kb *= .85;
+  if (victim.arch === 'grappler') kb *= .92; else if (victim.arch === 'tank') kb *= .9; if (att.arch === 'grappler') kb *= 1.1;
   victim.calm = 0; victim.focusT = 0;
   victim.frozen = 0;
   const r = ang * Math.PI / 180;
@@ -367,6 +368,7 @@ function launch(victim, att, dmg, base, gr, ang, dirSign, px, py, quiet) {
   G.hitstop = Math.min(.11, .03 + dmg * .0045);
   fxShake(Math.min(10, dmg * .6 + kb / 220));
   fxSparks(px, py, '#ffffff', 8, 260); fxSparks(px, py, att.ch.color, 8, 200);
+  { const ty = ultTypeOf(att.ch); fxTypeHit(ty, px, py, dirSign, dmg); fxDmgNum(px, py, dmg, ty); }
   fxSfx('hit:' + ultTypeOf(att.ch)); if (Math.random() < .55) fxSfx('cry:' + victim.ch.id + ':hurt');
 }
 function stunFoe(foe, t, frozen) {
@@ -385,7 +387,7 @@ function applyStatus(v, st) {
   fxText(v.x, v.y - v.ch.h - 22, st === 'burn' ? '🔥 Brûlé !' : st === 'para' ? '⚡ Paralysé !' : '☠️ Empoisonné !', st === 'burn' ? '#ff9a4a' : st === 'para' ? '#ffe84a' : '#c070ff');
 }
 function maybeStatus(att, v, chance) {
-  const st = STATUS_OF_TYPE[ultTypeOf(att.ch)]; if (!st || att === v || Math.random() >= chance) return;
+  const st = STATUS_OF_TYPE[ultTypeOf(att.ch)]; if (!st || att === v || Math.random() >= chance * (att.arch === 'ctrl' ? 1.5 : 1)) return;
   applyStatus(v, st);
 }
 function applyHit(victim, att, dmg, base, gr, ang, dirSign, px, py, spec) {
@@ -396,6 +398,7 @@ function applyHit(victim, att, dmg, base, gr, ang, dirSign, px, py, spec) {
   if (hasT(att, 'combo')) { att.comboN = att.comboT > 0 ? att.comboN + 1 : 1; att.comboT = 1.2; dmg *= 1 + Math.min(.5, (att.comboN - 1) * .08); if (att.comboN === 5) fxText(att.x, att.y - att.ch.h - 20, '🥊 Combo x5', '#ffb36b'); }
   if (att.mom > 0) dmg *= 1.25;
   if (hasT(att, 'focus') && att.focusT >= 4) { dmg *= 1.35; att.focusT = 0; fxText(att.x, att.y - att.ch.h - 20, '🎯 Concentration !', '#ffd0f0'); }
+  dmg = hitMods(att, victim, dmg, spec);
   const m = victim.move;
   if (victim.state === 'attack' && m && m.kind === 'counter' && victim.mt >= m.win0 && victim.mt <= m.win1 && !att.countered) {
     victim.inv = .4; victim.mt = Math.max(victim.mt, m.dur * .75);
@@ -413,8 +416,9 @@ function applyHit(victim, att, dmg, base, gr, ang, dirSign, px, py, spec) {
     return;
   }
   if (hasT(victim, 'phantom') && Math.random() < .18) { fxText(victim.x, victim.y - victim.ch.h - 14, '👻 Esquive !', '#d8c8ff'); victim.inv = Math.max(victim.inv, .2); return; }
-  if (hasT(victim, 'armor') && victim.state === 'attack' && dmg < 9) { victim.pct += dmg * .7; fxSparks(px, py, '#c8c8d0', 5, 140); fxSfx('shield'); return; }
+  if ((hasT(victim, 'armor') || victim.armorT > 0) && victim.state === 'attack' && dmg < (victim.armorT > 0 ? 14 : 9)) { victim.pct += dmg * .7; fxSparks(px, py, '#c8c8d0', 5, 140); fxSfx('shield'); return; }
   launch(victim, att, dmg, base, gr, ang, dirSign, px, py);
+  postHit(att, victim, dmg);
   maybeStatus(att, victim, spec ? .3 : .07);
   if (hasT(att, 'lifesteal') && att !== victim) att.pct = Math.max(0, att.pct - dmg * .18);
   if (hasT(att, 'chill')) victim.slowT = 2.2;
@@ -525,6 +529,9 @@ function stepFighter(f, inp, dt) {
   if (f.state !== 'shield') f.shield = Math.min(100, f.shield + 14 * dt);
   f.ghost = 0;
 
+  if (inp.pTalent && (f.state === 'free' || f.state === 'attack')) talentKey(f, inp);
+  talentTick(f, dt);
+  if (arcLocked(f, dt)) { physics(f, dt); return; }
   switch (f.state) {
     case 'dead':
       f.dead -= dt; if (f.dead <= 0 && f.stocks > 0) respawn(f); return;
@@ -616,7 +623,7 @@ function stepFree(f, inp, dt) {
   if (f.cm !== 1) { f.cm = 1; f.charge = 0; }
   const ch = f.ch, dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), oldFace = f.face;
   if (dir && !(inp.pAttack && !f.grounded)) f.face = dir;
-  const spd = ch.speed * (f.buff > 0 ? 1.12 : 1) * (f.haste > 0 ? 1.35 : 1) * (f.status === 'para' ? .55 : 1) * (f.slowT > 0 ? .8 : 1) * (f.spdM || 1);
+  const spd = ch.speed * (f.buff > 0 ? 1.12 : 1) * (f.haste > 0 ? 1.35 : 1) * (f.status === 'para' ? .55 : 1) * (f.slowT > 0 ? (f.slowK || .8) : 1) * archSpd(f) * (f.spdM || 1);
   if (dir) f.vx = approach(f.vx, dir * spd, (f.grounded ? 2600 : 1100) * dt);
   else f.vx = approach(f.vx, 0, (f.grounded ? 2200 : 300) * dt);
   if (inp.shield && f.grounded && f.shield > 8 && !f.noShield) { f.state = 'shield'; f.st = 0; fxSfx('shield'); return; }
@@ -653,7 +660,7 @@ function stepAttack(f, inp, dt) {
     f.vx = approach(f.vx, 0, 2400 * dt);
     return;
   }
-  f.mt += dt * (hasT(f, 'frenzy') ? 1.15 : 1);
+  f.mt += dt * atkSpeed(f);
   if (m.kind === 'ult') {
     f.vx = 0; f.inv = Math.max(f.inv, .1); if (!f.grounded) f.vy = -GRAV * dt;
     ultTick(f, dt); if (f.mt >= m.dur) { f.state = 'free'; f.move = null; f.st = 0; }
@@ -709,7 +716,7 @@ function respawn(f) {
 }
 function ko(f) {
   { const k = G.fighters[f.lastHit]; if (k && k !== f && hasT(k, 'momentum')) { k.mom = 12; fxText(k.x, k.y - k.ch.h - 24, '🐲 Fureur !', '#ff9a4a'); } }
-  repMark('ko', f); statKo(f); fxSfx('cry:' + f.ch.id + ':ko');
+  repMark('ko', f); statKo(f); koCamStart(f); fxSfx('cry:' + f.ch.id + ':ko');
   f.stocks--; fxSfx('ko'); fxShake(14);
   const bd = G.stage.bounds, sx = clamp(f.x, bd.l, bd.r), sy = clamp(f.y, bd.t, bd.b);
   fxSparks(sx, sy, '#ffffff', 30, 520); fxSparks(sx, sy, f.ch.color, 30, 420);
@@ -719,12 +726,14 @@ function ko(f) {
   f.status = null; f.charge = 0; f.cm = 1;
   f.state = 'dead'; f.st = 0; f.dead = 1.1; f.vx = f.vy = 0; f.move = null; f.ultReady = false; f.ult = 0;
   if (f.ch !== f.baseCh && f.baseCh) revertEvo(f);
+  ruleKoPost(f); if (G.train) f.stocks = 99;
   const aliveN = G.fighters.filter(x => x.stocks > 0);
   if (G.horde) { hordeKo(f); return; }
   if (G.teamMode) {
     const teams = new Set(aliveN.map(x => x.team));
     if (teams.size <= 1 && G.winner < 0) { G.winner = aliveN.length ? aliveN[0].idx : f.idx; G.winTeam = aliveN.length ? aliveN[0].team : f.team; G.endT = 1.6; }
   } else if (aliveN.length <= 1 && G.winner < 0 && G.fighters.length > 1) { G.winner = aliveN.length ? aliveN[0].idx : f.idx; G.endT = 1.6; }
+  if (G.winner >= 0) koFinal();
 }
 
 function physics(f, dt) {
@@ -995,7 +1004,7 @@ function evoInfo(f) {
   return { thr:(rem >= 2 ? 60 : 100) - (f.evoShift || 0), next:fam[si + 1].map(id => CHAR_BY_ID[id]) };
 }
 function swapChar(f, idx) {
-  const nc = CHARS[idx]; f.ch = nc; f.tal = talentsOf(nc); void loadSprites(nc, f.shiny);
+  const nc = CHARS[idx]; f.ch = nc; f.tal = talentsOf(nc); f.arch = archIdOf(nc); void loadSprites(nc, f.shiny);
   f.sp = spriteObj[nc.id + (f.shiny ? '*' : '')] || { anims:{}, ok:false };
 }
 function evolveFighter(f, idx) {
@@ -1011,7 +1020,7 @@ function evolveFighter(f, idx) {
 }
 function revertEvo(f) {
   if (!f.baseCh) return;
-  f.ch = f.baseCh; f.tal = talentsOf(f.ch); f.sp = f.baseSp; f.baseCh = null; f.baseSp = null; f.evoPre = false;
+  f.ch = f.baseCh; f.tal = talentsOf(f.ch); f.arch = archIdOf(f.ch); f.sp = f.baseSp; f.baseCh = null; f.baseSp = null; f.evoPre = false;
   if (G.net === 'host') netEvents.push(['ev', f.idx, f.ch.idx, 0]);
 }
 
@@ -1030,7 +1039,7 @@ function stepGame() {
   }
   for (const f of G.fighters) { const inp = getInput(f); stepFighter(f, inp, DT); if (f.kind === 'remote') clearEdges(f.netIn); }
   if (G.horde) updateHorde();
-  envTick(DT); updateItems(); updateHazards();
+  envTick(DT); ruleTick(DT); if (G.train) trainTick(DT); updateItems(); updateHazards();
   for (const p of G.projs) {
     p.life -= DT;
     if (p.p.home && !p.item) {
@@ -1087,7 +1096,7 @@ function stepGame() {
   }
   const pb = G.stage.bounds;
   G.projs = G.projs.filter(p => p.life > 0 && p.x > pb.l - 100 && p.x < pb.r + 100 && p.y > pb.t - 100 && p.y < pb.b + 100);
-  for (const s of G.sparks) { s.life -= DT; s.x += s.vx * DT; s.y += s.vy * DT; s.vx *= .94; s.vy *= .94; }
+  for (const s of G.sparks) { s.life -= DT; s.vy += (s.g || 0) * DT; s.x += s.vx * DT; s.y += s.vy * DT; const d = s.drag === undefined ? .94 : s.drag; s.vx *= d; s.vy *= d; if (s.rot !== undefined) s.rot += (s.vr || 0) * DT; }
   G.sparks = G.sparks.filter(s => s.life > 0);
   G.shake = Math.max(0, G.shake - 30 * DT);
   if (G.winner >= 0) { G.endT -= DT; if (G.endT <= 0) { G.scene = 'over'; if (G.onEnd) G.onEnd(); } }

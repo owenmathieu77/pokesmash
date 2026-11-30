@@ -171,6 +171,10 @@
   .favbar{display:flex;gap:6px;overflow-x:auto;flex:1 1 100%;padding:3px 0;align-items:center} .favt{color:#ffd93b;font-size:18px}
   .favchip{display:flex;align-items:center;gap:5px;background:#161a44;border:2px solid #ffd93b;border-radius:10px;padding:2px 8px 2px 3px;color:#fff;cursor:pointer;font-size:12px;white-space:nowrap;flex:0 0 auto} .favchip:hover{background:#262c70}
   .favchip .favimg{width:30px;height:30px;image-rendering:pixelated} .favchip .x{opacity:.55;font-style:normal;margin-left:3px;padding:0 2px} .favchip .x:hover{opacity:1;color:#ff8a8a}
+  #trainbar{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);display:flex;gap:8px;z-index:40}
+  .sbar{height:10px;background:rgba(255,255,255,.12);border-radius:6px;overflow:hidden;margin:4px 0;min-width:200px} .sbar i{display:block;height:100%;border-radius:6px;transition:width .4s}
+  .strack{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;width:min(980px,96vw)} .scell{background:#101433;border:2px solid #2a3070;border-radius:8px;padding:4px 2px;text-align:center;font-size:11px;opacity:.65;display:flex;flex-direction:column;gap:1px;align-items:center} .scell.on{opacity:1;border-color:#ffd93b;background:#1c1f4a} .scell small{font-size:9px;color:#cfd6ff;line-height:1.1} .scell span{font-size:15px}
+  .sweek{display:flex;flex-direction:column;gap:6px;width:min(640px,94vw)} .sch{background:#101433;border:2px solid #2a3070;border-radius:10px;padding:6px 12px;text-align:left} .sch.on{border-color:#6bd36b} .sch small{color:#9fb4f0}
 </style>
 </head>
 <body>

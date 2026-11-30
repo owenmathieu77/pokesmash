@@ -45,4 +45,4 @@ function talentsOf(ch) {
 const hasT = (f, id) => !!f.tal && f.tal.indexOf(id) >= 0;
 const talentIcons = ch => talentsOf(ch).map(k => TAL[k].icon).join('');
 const talentLine = ch => talentsOf(ch).map(k => TAL[k].icon + ' ' + TAL[k].name).join(' · ');
-function talentBlock(ch) { return h('div', { class:'talents' }, talentsOf(ch).map(k => h('div', { class:'tal', title:TAL[k].desc }, h('b', null, TAL[k].icon + ' ' + TAL[k].name + ' : '), TAL[k].desc))); }
+function talentBlock(ch) { return h('div', { class:'talents' }, talentsOf(ch).concat(['@arch']).map(k => k === '@arch' ? archBlock(ch) : h('div', { class:'tal', title:TAL[k].desc }, h('b', null, TAL[k].icon + ' ' + TAL[k].name + ' : '), TAL[k].desc))); }

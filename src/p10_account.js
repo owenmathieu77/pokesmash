@@ -16,7 +16,7 @@ async function accFetch(method, path, body, keepalive) {
 // ---------------------------------------------------------------- fichier de sauvegarde (progression)
 function saveBundle() {
   return { v:1, ts:Date.now(), stats:STATS, daily:dailyStore(), settingsTs:SET.settingsTs || 0,
-    settings:{ keys:SET.keys, pad:SET.pad, touch:SET.touch, audio:SET.audio, game:SET.game }, fusions:CUSTOMS.slice(0, 12).map(c => c.def), favs:FAVS };
+    settings:{ keys:SET.keys, pad:SET.pad, touch:SET.touch, audio:SET.audio, game:SET.game }, fusions:CUSTOMS.slice(0, 12).map(c => c.def), favs:FAVS, season:SEA };
 }
 function mergeBundle(r) {
   if (!r || typeof r !== 'object') return;
@@ -33,6 +33,7 @@ function mergeBundle(r) {
   }
   if (r.settings && (r.settingsTs || 0) > (SET.settingsTs || 0)) { const keep = SET.net; mergeInto(SET, r.settings); SET.net = keep; SET.settingsTs = r.settingsTs; try { localStorage.setItem('pokebrawl2.settings', JSON.stringify(SET)); } catch (e) { /* ignoré */ } }
   if (Array.isArray(r.fusions)) for (const d of r.fusions) { try { if (CHAR_BY_ID[d.h] !== undefined && CHAR_BY_ID[d.b] !== undefined && CHAR_BY_ID[d.t] !== undefined) makeCustom(d.h, d.b, d.t, d.n); } catch (e) { /* ignoré */ } }
+  if (r.season && SEA) { const rs = r.season; for (const u of (rs.unlocked || [])) if (!SEA.unlocked.includes(u) && COSM_BY[u]) SEA.unlocked.push(u); if (rs.season && rs.season.id === SEA.season.id) SEA.season.xp = Math.max(SEA.season.xp, rs.season.xp || 0); if (rs.weekly && rs.weekly.id === SEA.weekly.id) { for (const d of (rs.weekly.done || [])) if (!SEA.weekly.done.includes(d)) SEA.weekly.done.push(d); SEA.weekly.bonus = SEA.weekly.bonus || !!rs.weekly.bonus; } for (const k of ['aura', 'trail', 'frame', 'title']) if (!SEA.equipped[k] && rs.equipped && SEA.unlocked.includes(rs.equipped[k])) SEA.equipped[k] = rs.equipped[k]; seasonStore(); }
   if (Array.isArray(r.favs)) { for (const f of r.favs) if (f && CHAR_BY_ID[f.id] !== undefined && !favFind(f.id)) FAVS.push({ id:f.id, shiny:!!f.shiny, lock:!!f.lock }); favStore(); }
   try { localStorage.setItem(STATS_KEY, JSON.stringify(STATS)); } catch (e) { /* ignoré */ }
   checkAchv();

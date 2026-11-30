@@ -116,10 +116,12 @@ function menuSolo() { bmView('Solo', [
   { icon:'🏆', title:'ARCADE', sub:'8 combats · route · boutique', color:'#e8452e', desc:'Enchaînez 8 combats en choisissant votre route (combat, élite, boutique, camp) et gagnez des pièces.', fn:() => bmGo(() => showSelect('arcade')) },
   { icon:'🧟', title:'SURVIE', sub:'Vagues infinies · boss', color:'#c2362a', desc:'Résistez à des vagues d\'ennemis de plus en plus forts, un boss toutes les 10 vagues. Seul ou à deux.', fn:() => bmGo(() => showSelect('horde')) },
   { icon:'🥇', title:'TOURNOI', sub:'4, 8 ou 16 participants', color:'#d79a1a', desc:'Un tableau à élimination directe contre des combattants CPU.', fn:() => bmGo(() => showSelect('tour')) },
+  { icon:'🎓', title:'ENTRAÎNEMENT', sub:'Leçons guidées · hitboxes', color:'#22b36a', desc:'Un coach vous apprend les bases : déplacements, combos, boucliers, talents. Avec hitboxes, données de frames et cible réglable.', fn:() => bmGo(() => showSelect('train')) },
   { icon:'📅', title:'DÉFI DU JOUR', sub:'Règle spéciale · classement', color:'#2b9be6', desc:'Un défi différent chaque jour avec une règle spéciale et un classement local.', fn:() => bmGo(() => showDaily()) },
   BM_BACK(showMenu)]); }
 function menuGroup() { bmView('Groupe', [
   { icon:'🎮', title:'VERSUS', sub:'2 à 4 joueurs · CPU', color:'#2b7be6', desc:'Combat libre sur le même écran, avec des CPU de niveau 1 à 9.', fn:() => bmGo(() => showSelect('versus')) },
+  { icon:'🎲', title:'RÈGLES SPÉCIALES', sub:'Colline · Bombe · Anneaux', color:'#c24ab8', desc:'Roi de la colline, bombe à retardement, course aux anneaux ou stock partagé : choisissez la règle dans l\'écran Versus.', fn:() => bmGo(() => showSelect('versus')) },
   { icon:'🤝', title:'ÉQUIPES', sub:'2v2 · 3v1 · tirs amis', color:'#3a56d8', desc:'Deux équipes (bleue et rouge), avec ou sans tirs amis.', fn:() => bmGo(() => { showSelect('versus'); S.teams = true; showSelect(); }) },
   { icon:'🧟', title:'SURVIE À DEUX', sub:'Coopération locale', color:'#c2362a', desc:'Deux joueurs côte à côte contre les vagues.', fn:() => bmGo(() => showSelect('horde')) },
   { icon:'🥇', title:'TOURNOI', sub:'Entre amis, sur un écran', color:'#d79a1a', desc:'Tournoi à 4 joueurs humains et CPU, chacun son tour au match.', fn:() => bmGo(() => showSelect('tour')) },
@@ -133,6 +135,7 @@ function menuOnline() { bmView('En ligne', [
   BM_BACK(showMenu)]); }
 function menuLocker() { bmView('Vestiaire', [
   { icon:'👤', title:'PROFIL', sub:'Stats · succès', color:'#8a4bd6', desc:'Vos statistiques, votre Pokémon favori et les 22 succès à débloquer.', fn:() => bmGo(() => showProfile()) },
+  { icon:'🏅', title:'SAISON', sub:'Défis · récompenses · cosmétiques', color:'#d79a1a', desc:'Gagnez de l\'XP, relevez les 3 défis de la semaine et débloquez auras, traînées, cadres et titres.', fn:() => bmGo(() => showSeason()) },
   { icon:'☁️', title:'COMPTE', sub:'Sauvegarde · synchro', color:'#2b7be6', desc:'Créez un compte pour synchroniser votre progression, ou exportez un fichier de sauvegarde.', fn:() => bmGo(() => showAccount()) },
   { icon:'🧬', title:'FUSIONS', sub:'Atelier de fusion', color:'#c24ab8', desc:'Combinez la tête, le corps et la queue de trois Pokémon pour créer le vôtre.', fn:() => bmGo(() => showFusion(showMenu)) },
   { icon:'📖', title:'TALENTS', sub:'Les 18 talents', color:'#d79a1a', desc:'Chaque Pokémon a deux talents qui changent sa façon de jouer.', fn:() => bmGo(() => showHelp()) },

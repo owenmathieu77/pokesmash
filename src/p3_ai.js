@@ -33,7 +33,7 @@ function incomingProj(f) {
   return null;
 }
 
-function aiInput(f, dt) {
+function aiInputCore(f, dt) {
   const a = f.ai, inp = blank(), L = f.lvl, k = (L - 1) / 8, st = f.state, ty = f.ch.types;
   a.cool -= dt; a.jc -= dt; a.react -= dt; a.shT -= dt;
   const foe = nearestFoe(f);

@@ -92,6 +92,7 @@ function showSettings(tab, back) {
     body.appendChild(optSelect('Qualité graphique', [['auto', 'Automatique (s\'adapte aux performances)'], ['high', 'Haute'], ['mid', 'Moyenne'], ['low', 'Basse (téléphones lents)']], () => SET.game.quality, v => { SET.game.quality = v; }));
     body.appendChild(optToggle('Afficher les FPS', () => SET.game.fps, v => { SET.game.fps = v; }));
     body.appendChild(optSelect('Attaques ultimes', [['both', 'Barre Smash + Boule Smash'], ['ball', 'Boule Smash seulement'], ['bar', 'Barre Smash seulement'], ['off', 'Désactivées']], () => SET.game.smash, v => { SET.game.smash = v; }));
+    body.appendChild(optSelect('Efficacité des types (×1,25 / ×0,8)', [['on', 'Activée'], ['off', 'Désactivée']], () => SET.game.types, v => { SET.game.types = v; }));
     body.appendChild(optSelect('Évolution en combat', [['on', 'Activée (à 60 % / 100 % de dégâts)'], ['off', 'Désactivée']], () => SET.game.evo, v => { SET.game.evo = v; }));
     body.appendChild(optToggle('Caméra automatique (zoom et suivi)', () => SET.game.camera, v => { SET.game.camera = v; }));
     body.appendChild(optToggle('Tremblements d\'écran', () => SET.game.shake, v => { SET.game.shake = v; }));
@@ -140,6 +141,7 @@ function buildTouch() {
   const mk = (label, action, off, bottom, size, cls) => { const el = h('div', { class:'tbtn ' + (cls || '') }, label); place(el, bside, off, bottom, size); press(el, action); touchEl.appendChild(el); };
   mk('Attaque', 'attack', 26, 36, 92, 'ta');
   mk('Spécial', 'special', 134, 16, 78, 'tb');
+  mk('Talent', 'talent', 218, 98, 56, 'tg');
   mk('Saut', 'jump', 66, 146, 80, 'tj');
   mk('🛡', 'shield', 172, 108, 66, 'ts');
   if (SET.touch.grabBtn) mk('Grab', 'grab', 246, 30, 56, 'tg');

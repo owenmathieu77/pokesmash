@@ -1,7 +1,7 @@
 // ================================================================ STATISTIQUES, SUCCÈS ET PROFIL
 const STATS_KEY = 'pokesmash.stats';
 function loadStats() {
-  const d = { kos:0, deaths:0, matches:0, wins:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, used:{}, achv:{} };
+  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, used:{}, achv:{} };
   try { Object.assign(d, JSON.parse(localStorage.getItem(STATS_KEY) || '{}')); } catch (e) { /* stockage indisponible */ }
   d.used = d.used || {}; d.achv = d.achv || {}; return d;
 }
@@ -28,18 +28,20 @@ const ACHV = [
   { id:'shiny', icon:'💎', name:'Chromatique', desc:'Gagner avec un Pokémon chromatique', test:s => s.shinyWins >= 1 },
   { id:'net', icon:'🌐', name:'En ligne', desc:'Jouer un combat en ligne', test:s => s.online >= 1 },
   { id:'dex', icon:'📖', name:'Collectionneur', desc:'Jouer avec 20 Pokémon différents', test:s => Object.keys(s.used).length >= 20 },
+  { id:'train', icon:'🎓', name:'Élève appliqué', desc:'Terminer l\'entraînement guidé', test:s => (s.train || 0) >= 1 },
   { id:'m10', icon:'🎮', name:'Habitué', desc:'Jouer 10 combats', test:s => s.matches >= 10 },
   { id:'h1', icon:'⏱️', name:'Une heure de jeu', desc:'Cumuler 1 h de combat', test:s => s.playMs >= 3600000 },
 ];
 function toast(msg, label, fn) {
   let el = document.getElementById('toast'); if (!el) { el = h('div', { id:'toast' }); document.body.appendChild(el); }
-  const t = h('div', { class:'toastmsg' + (fn ? ' act' : '') }, msg, fn ? h('button', { class:'btn', onclick() { t.remove(); fn(); } }, label || 'OK') : null); el.appendChild(t);
+  const t = h('div', { class:'toastmsg' + (fn ? ' act' : '') }, msg, fn ? h('button', { class:'btn', onclick() { t.remove(); fn(); } }, label || 'OK') : null); el.appendChild(t); while (el.children.length > 4) el.firstChild.remove();
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 500); }, fn ? 14000 : 3600);
 }
 function checkAchv() {
-  for (const a of ACHV) if (!STATS.achv[a.id] && a.test(STATS)) { STATS.achv[a.id] = Date.now(); toast('🏆 Succès débloqué : ' + a.icon + ' ' + a.name); sfx('item'); saveStats(); }
+  for (const a of ACHV) if (!STATS.achv[a.id] && a.test(STATS)) { STATS.achv[a.id] = Date.now(); toast('🏆 Succès débloqué : ' + a.icon + ' ' + a.name); sfx('item'); saveStats(); addXp(40); }
+  weeklyCheck();
 }
-function stat(k, n) { STATS[k] = (STATS[k] || 0) + (n === undefined ? 1 : n); checkAchv(); }
+function stat(k, n) { STATS[k] = (STATS[k] || 0) + (n === undefined ? 1 : n); seasonXp(k, n === undefined ? 1 : n); checkAchv(); }
 const localHuman = f => !!f && f.kind === 'human' && G.net !== 'guest';
 function statKo(v) {
   if (localHuman(v)) STATS.deaths++;
@@ -84,6 +86,7 @@ function showProfile() {
 const HORDE_BOSSES = ['0150', '0384', '0249', '0250', '0151', '0383', '0382', '0483', '0484', '0487', '0491', '0493'];
 function updateHorde() {
   const H = G.horde; if (!H || G.winner >= 0) return;
+  for (const f of G.fighters) if (f.boss && f.stocks > 0 && f.state !== 'dead') bossTick(f, DT);
   const alive = G.fighters.filter(f => f.team === 1 && !f.hidden && f.stocks > 0);
   if (H.state === 'prep') { H.t -= DT; if (H.t <= 0) spawnWave(); }
   else if (H.state === 'fight' && alive.length === 0) { H.state = 'prep'; H.t = 3.4; waveClear(); }
@@ -102,7 +105,7 @@ function spawnWave() {
     const sx = (j % 2 ? 1 : -1) * (360 + j * 50);
     const nf = makeFighter(idx, CHARS[ci], 'cpu', isBoss ? 9 : lvl, spriteObj[CHARS[ci].id + (shiny ? '*' : '')], sx, G.stage.rY, isBoss ? 3 + (H0 > 2 ? 1 : 0) : 1);
     nf.team = 1; nf.shiny = shiny; nf.state = 'spawn'; nf.inv = 1.6; nf.dmgM = (isBoss ? 1.25 : Math.min(1.4, 1 + w * .012)) + .05 * (H0 - 1);
-    if (isBoss) { nf.giant = 1e9; nf.maxStocks = 3; }
+    if (isBoss) { nf.giant = 1e9; nf.maxStocks = 3; nf.boss = true; nf.phase = 1; nf.bt = 6; }
     G.fighters[idx] = nf;
     if (G.net === 'host') netEvents.push(['wv', idx, refOf(ci), shiny ? 1 : 0, 0, isBoss ? 1 : 0]);
   }
@@ -127,7 +130,7 @@ function hordeKo(f) {
 }
 function hordeEnd() {
   const H = G.horde, best = Math.max(STATS.hordeBest || 0, H.wave), record = H.wave > (STATS.hordeBest || 0);
-  STATS.hordeBest = best; checkAchv(); saveStats();
+  STATS.hordeBest = best; seasonNote('horde', H.wave); checkAchv(); saveStats();
   const online = G.cfg.mode === 'host';
   if (online) NET.broadcast({ t:'hend', wave:H.wave, score:H.score, kills:H.kills });
   endOverlay('☠️ Fin de la Survie', 'Vague atteinte : ' + H.wave + ' · Score : ' + H.score + ' · K.O. : ' + H.kills + (record ? ' — NOUVEAU RECORD !' : ' · Record : vague ' + best),

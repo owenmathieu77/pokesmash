@@ -60,6 +60,8 @@ function showHelp() {
       h('p', null, h('b', null, 'Bouclier : '), 'maintenir le bouclier ; il s\'use et se brise s\'il est trop frappé. Bouclier + direction = esquive roulée ; bouclier + bas = esquive sur place ; bouclier + saut = sauter.'),
       h('p', null, h('b', null, 'Grab : '), 'bouclier puis attaque. Une fois l\'adversaire saisi : attaque = coup, ou direction = projection (avant, arrière, haut, bas). Martelez les touches pour vous libérer.'),
       h('p', null, h('b', null, 'Talents : '), 'chaque Pokémon a 2 talents (icônes à côté de son nom) qui changent sa façon de jouer :'),
+      h('p', null, h('b', null, 'Talent actif : '), 'touche Y (J1) / I (J2) : lance le premier talent de votre Pokémon (recharge affichée dans le HUD). ↓ + Talent : commande de votre archétype (Zoneur, Lutteur, Assassin, Tank, Contrôleur, Pressing).'),
+      h('p', null, h('b', null, 'Types : '), 'un coup « super efficace » fait +25 %, « peu efficace » −20 % (désactivable dans les paramètres). Règles spéciales (Roi de la colline, Bombe, Anneaux, Stock partagé) : choix dans le menu Versus.'),
       h('div', { class:'talents' }, Object.keys(TAL).map(k => h('div', { class:'tal' }, h('b', null, TAL[k].icon + ' ' + TAL[k].name + ' : '), TAL[k].desc))),
       h('p', null, h('b', null, 'Échap : '), 'pause (local). M : son on/off.'),
       h('p', null, h('b', null, 'En ligne : '), 'l\'hôte voit un code à 6 caractères, l\'invité le saisit. Connexion directe (WebRTC) via un serveur PeerJS public ; peut échouer sur certains réseaux (pare-feu stricts, certains réseaux d\'entreprise).'),
@@ -179,10 +181,11 @@ function showFusion(back) {
 // ---------------------------------------------------------------- SÉLECTION
 let S = null;
 function newSelect(mode) {
-  const base = { mode, stage:-1, stocks:SET.game.stocks, active:0, diff:'normal', q:'', teams:false, ff:false };
+  const base = { rule:'normal', mode, stage:-1, stocks:SET.game.stocks, active:0, diff:'normal', q:'', teams:false, ff:false };
   const PK = CHAR_BY_ID['0025'];
   if (mode === 'arcade') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }];
   else if (mode === 'versus') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:SET.game.cpu, char:CHAR_BY_ID['0006'], shiny:false, team:1 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0448'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0094'], shiny:false, team:1 }];
+  else if (mode === 'train') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:3, char:CHAR_BY_ID['0143'], shiny:false, team:1 }, { kind:'off', char:PK, shiny:false, team:0 }, { kind:'off', char:PK, shiny:false, team:0 }];
   else if (mode === 'horde') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'off', char:CHAR_BY_ID['0448'], shiny:false, team:0 }];
   else if (mode === 'tour') { base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:SET.game.cpu, char:CHAR_BY_ID['0006'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0448'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0094'], shiny:false, team:0 }]; base.tsize = 8; base.stocks = 2; }
   else if (mode === 'host') { base.horde = !!window.__presetHorde; window.__presetHorde = false; base.slots = [{ kind:'human', char:PK, shiny:false }]; for (let i = 1; i < 8; i++) base.slots.push({ kind:'off', char:randomForm(), shiny:false, lvl:SET.game.cpu, team:i % 2 }); }
@@ -195,7 +198,7 @@ function editable(i) { if (S.mode === 'guest') return i === S.you; return S.slot
 function showSelect(mode) {
   if (mode) { S = newSelect(mode); G.scene = 'menu'; }
   const m = S.mode;
-  const titles = { horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
+  const titles = { train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
   const roster = h('div', { class:'grid' });
   const norm = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const fillGrid = () => {
@@ -226,11 +229,11 @@ function showSelect(mode) {
   const favBtn = h('button', { class:'btn small' + (S.favOnly ? ' go' : ''), onclick() { S.favOnly = !S.favOnly; this.classList.toggle('go', S.favOnly); fillGrid(); } }, '★ Favoris seulement');
 
   const cards = S.slots.map((s, i) => {
-    if ((m === 'arcade' && i > 0) || (m === 'horde' && i > 1)) return null;
+    if ((m === 'arcade' && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
     const ch = s.char >= 0 ? CHARS[s.char] : null;
     const online = m === 'host' || m === 'guest';
     const label = s.kind === 'off' ? (online ? 'Libre' : 'Désactivé') : s.kind === 'remote' ? (i === 0 ? 'Hôte' : 'Joueur en ligne') : s.kind === 'cpu' ? 'CPU' : (m === 'guest' ? 'Vous' : (m === 'host' ? 'Vous (hôte)' : 'Humain'));
-    const cyc = m === 'horde' ? (i === 1 ? { human:'off', off:'human' } : null) : (m === 'versus' || m === 'tour') ? { human:'cpu', cpu:'off', off:'human' } : (m === 'host' && i > 0 && s.kind !== 'remote') ? { off:'cpu', cpu:'off' } : null;
+    const cyc = m === 'train' ? null : m === 'horde' ? (i === 1 ? { human:'off', off:'human' } : null) : (m === 'versus' || m === 'tour') ? { human:'cpu', cpu:'off', off:'human' } : (m === 'host' && i > 0 && s.kind !== 'remote') ? { off:'cpu', cpu:'off' } : null;
     const kindBtn = cyc && cyc[s.kind] ? btn(label, () => { s.kind = cyc[s.kind]; if (s.kind !== 'off') S.active = i; if (m === 'host') lobbySend(); showSelect(); }, 'small') : h('div', { class:'tag' }, label);
     const tbtn = S.teams && s.kind !== 'off' ? ((m === 'versus' || (m === 'host' && s.kind !== 'remote')) ?
       h('button', { class:'btn small', style:'border-color:' + TEAMCOL[s.team || 0] + ';color:' + TEAMCOL[s.team || 0], onclick(e) { e.stopPropagation(); s.team = s.team ? 0 : 1; if (m === 'host') lobbySend(); showSelect(); } }, 'Équipe ' + (s.team ? 'B' : 'A')) :
@@ -263,6 +266,7 @@ function showSelect(mode) {
   const tourSel = m === 'tour' ? h('select', { onchange() { S.tsize = parseInt(this.value, 10); } }, ...[4, 8, 16].map(n => h('option', Object.assign({ value:String(n) }, S.tsize === n ? { selected:'selected' } : {}), 'Tournoi à ' + n))) :
     (m === 'host' && !S.horde) ? h('select', { onchange() { S.tour = parseInt(this.value, 10); lobbySend(); showSelect(); } }, ...[0, 4, 8, 16].map(n => h('option', Object.assign({ value:String(n) }, (S.tour || 0) === n ? { selected:'selected' } : {}), n ? 'Tournoi à ' + n : 'Combat normal'))) : null;
   const pubSel = m === 'host' ? h('select', { onchange() { S.pub = this.value === '1'; if (S.pub) pubStart(); else pubStop(); } }, h('option', Object.assign({ value:'0' }, !S.pub ? { selected:'selected' } : {}), 'Salon privé (par code)'), h('option', Object.assign({ value:'1' }, S.pub ? { selected:'selected' } : {}), 'Salon public (liste)')) : null;
+  const ruleSel = (m === 'versus' || (m === 'host' && !S.horde && !S.tour)) ? h('select', { onchange() { S.rule = this.value; if (S.rule === 'shared') S.teams = true; if (m === 'host') lobbySend(); showSelect(); } }, ...Object.keys(RULES).map(k => h('option', Object.assign({ value:k }, (S.rule || 'normal') === k ? { selected:'selected' } : {}), 'Règle : ' + RULES[k]))) : null;
   let startLabel = 'Combattre !', startFn = startFromSelect;
   if (m === 'host') { const act = S.slots.filter(x => x.kind !== 'off').length; startLabel = S.horde ? (act >= 1 ? 'Lancer la Survie (' + act + ' joueur' + (act > 1 ? 's' : '') + ')' : 'En attente de joueurs…') : (act >= 2 ? 'Lancer (' + act + ' combattants)' : 'En attente de joueurs…'); }
   if (m === 'guest') { startLabel = 'En attente de l\'hôte…'; startFn = () => {}; }
@@ -272,7 +276,7 @@ function showSelect(mode) {
   show(false, h('div', { class:'sel' },
     h('div', { class:'sel-head' }, h('div', { class:'title sm' }, titles[m]), code),
     h('div', { class:'sel-slots slots' }, cards),
-    h('div', { class:'sel-opts opts' }, stageSel, (m === 'arcade' || m === 'horde' || (m === 'host' && S.horde)) ? diffSel : stockSel, itemSel, teamSel, ffSel, tourSel, pubSel, (m === 'host' ? btn('📨 Inviter un ami', () => showInvitePicker(), 'small') : null),
+    h('div', { class:'sel-opts opts' }, stageSel, (m === 'arcade' || m === 'horde' || (m === 'host' && S.horde)) ? diffSel : stockSel, itemSel, teamSel, ffSel, tourSel, pubSel, ruleSel, (m === 'host' ? btn('📨 Inviter un ami', () => showInvitePicker(), 'small') : null),
       btn('⚙️ Réglages', () => showSettings('keys', () => showSelect()), 'small'), btn('🧬 Fusion', () => showFusion(() => showSelect()), 'small')),
     h('div', { class:'sel-search' }, search, typeSel, favBtn, h('div', { class:'hint' }, 'Touchez un Pokémon : évolution, chromatique ✨, verrou 🔒 · ☆ = favori · 🎲 = hasard'), favBarEl()),
     roster,
@@ -291,6 +295,10 @@ function startFromSelect() {
   ensureAudio();
   const m = S.mode;
   const rc = () => randomForm();
+  if (m === 'train') {
+    const s0 = S.slots[0], s1 = S.slots[1];
+    launchMatch({ fighters:[{ char:s0.char >= 0 ? s0.char : rc(), shiny:!!s0.shiny, noEvo:!!s0.lock, kind:'human', slot:0, team:0 }, { char:s1.char >= 0 ? s1.char : CHAR_BY_ID['0143'], shiny:!!s1.shiny, kind:'cpu', lvl:3, slot:1, dummy:true, team:1 }], stage:S.stage, stocks:99, mode:'train', train:true }); return;
+  }
   if (m === 'horde') {
     const fs = []; S.slots.forEach((sl, i) => { if (sl.kind !== 'off') fs.push({ char:sl.char >= 0 ? sl.char : rc(), shiny:!!sl.shiny, noEvo:!!sl.lock, kind:'human', slot:i, team:0 }); });
     for (let j = 0; j < 4; j++) fs.push({ char:CHAR_BY_ID['0025'], kind:'cpu', lvl:3, slot:9, team:1, hidden:true });
@@ -306,7 +314,7 @@ function startFromSelect() {
     S.slots.forEach((s, i) => { if (s.kind !== 'off') fs.push({ char:s.char >= 0 ? s.char : rc(), shiny:!!s.shiny, noEvo:!!s.lock, kind:s.kind, lvl:s.lvl, slot:i, team:s.team || 0 }); });
     if (fs.length < 2) { alert('Il faut au moins deux combattants.'); return; }
     if (S.teams && (!fs.some(x => x.team === 0) || !fs.some(x => x.team === 1))) { alert('Il faut au moins un combattant dans chaque équipe.'); return; }
-    launchMatch({ fighters:fs, stage:S.stage, stocks:S.stocks, mode:'versus', teams:S.teams, ff:S.ff });
+    launchMatch({ fighters:fs, stage:S.stage, stocks:S.stocks, mode:'versus', teams:S.teams, ff:S.ff, rule:S.rule });
     return;
   }
   if (m === 'host' && S.horde) {
@@ -326,7 +334,7 @@ function startFromSelect() {
     S.slots.forEach((sl, i) => { if (sl.kind !== 'off') fs.push({ char:sl.char >= 0 ? sl.char : rc(), shiny:!!sl.shiny, noEvo:!!sl.lock, team:sl.team || 0, kind:i === 0 ? 'human' : (sl.kind === 'remote' ? 'remote' : 'cpu'), lvl:sl.lvl, slot:i, conn:(NET.conns.find(c => c.slot === i) || {}).conn ? NET.conns.find(c => c.slot === i) : null }); });
     if (fs.length < 2) return;
     if (S.teams && (!fs.some(x => x.team === 0) || !fs.some(x => x.team === 1))) { alert('Il faut au moins un combattant dans chaque équipe.'); return; }
-    launchMatch({ fighters:fs, stage:S.stage, stocks:S.stocks, mode:'host', teams:S.teams, ff:S.ff });
+    launchMatch({ fighters:fs, stage:S.stage, stocks:S.stocks, mode:'host', teams:S.teams, ff:S.ff, rule:S.rule });
   }
 }
 
