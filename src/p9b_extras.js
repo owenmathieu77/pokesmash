@@ -165,6 +165,7 @@ function navBack() {
 }
 function navKey(e) {
   ensureAudio();
+  if (document.querySelector('.hand-layer')) return false;
   if (!uiVisible()) return false;
   const t = e.target, typing = t && (t.tagName === 'INPUT' && (t.type === 'text' || t.type === 'search'));
   const map = { ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right' };
@@ -174,6 +175,7 @@ function navKey(e) {
   return false;
 }
 function uiPadTick(dt) {
+  if (document.querySelector('.hand-layer')) { NAV.prev = {}; return; }
   if (!uiVisible() || !padInfo.pads.length) { NAV.prev = {}; return; }
   const g = padInfo.pads[0], ax = g.axes[0] || 0, ay = g.axes[1] || 0, b = i => g.buttons[i] && g.buttons[i].pressed;
   const cur = { left:ax < -.5 || b(14), right:ax > .5 || b(15), up:ay < -.5 || b(12), down:ay > .5 || b(13), a:b(0), b:b(1), start:b(9) };

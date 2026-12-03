@@ -196,6 +196,7 @@ function newSelect(mode) {
 function editable(i) { if (S.mode === 'guest') return i === S.you; return S.slots[i].kind !== 'remote' && S.slots[i].kind !== 'off'; }
 
 function showSelect(mode) {
+  handsBefore(mode);
   if (mode) { S = newSelect(mode); G.scene = 'menu'; }
   const m = S.mode;
   const titles = { train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
@@ -209,7 +210,7 @@ function showSelect(mode) {
     for (const i of customs()) {
       const ch = CHARS[i], ow = S.slots.map((sl, si) => (sl.kind !== 'off' && sl.char === i) ? si : -1).filter(x => x >= 0);
       if (q && !norm(ch.name).includes(q)) continue;
-      roster.appendChild(h('button', { class:'cell cust', title:'Pokémon créé : ' + ch.name, style:cellStyle(ow), onclick:() => pickChar(i, false) }, portraitEl(ch, false), h('span', null, '🧬 ' + ch.name)));
+      roster.appendChild(tagCell(h('button', { class:'cell cust', title:'Pokémon créé : ' + ch.name, style:cellStyle(ow), onclick:() => pickChar(i, false) }, portraitEl(ch, false), h('span', null, '🧬 ' + ch.name)), -1, i));
     }
     BASE_FORMS.forEach((i, fi) => {
       const ch = CHARS[i];
@@ -217,8 +218,8 @@ function showSelect(mode) {
       if (S.tf && TYPE_OF[ch.id] !== S.tf) return;
       if (S.favOnly && !famHasFav(fi)) return;
       const ow = owned(fi), cur = ow.length ? CHARS[S.slots[ow[0]].char] : ch, sh = ow.length && S.slots[ow[0]].shiny;
-      roster.appendChild(h('button', { class:'cell', title:ch.name + (FAMILIES[fi].length > 1 ? ' (évolutions disponibles)' : ''), style:cellStyle(ow), onclick:() => evoMenu(i) },
-        portraitEl(cur, sh), h('span', null, cur.name + (sh ? ' ✨' : '')), favMark(cur, sh)));
+      roster.appendChild(tagCell(h('button', { class:'cell', title:ch.name + (FAMILIES[fi].length > 1 ? ' (évolutions disponibles)' : ''), style:cellStyle(ow), onclick:(e) => cellClick(e, i, fi), oncontextmenu:e => e.preventDefault() },
+        portraitEl(cur, sh), h('span', null, cur.name + (sh ? ' ✨' : '')), favMark(cur, sh)), fi, i));
     });
     roster.appendChild(h('button', { class:'cell rand', onclick:() => pickChar(randomForm(), Math.random() < .1) }, h('div', { class:'q' }, '🎲'), h('span', null, 'Aléatoire')));
   };
@@ -239,10 +240,10 @@ function showSelect(mode) {
       h('button', { class:'btn small', style:'border-color:' + TEAMCOL[s.team || 0] + ';color:' + TEAMCOL[s.team || 0], onclick(e) { e.stopPropagation(); s.team = s.team ? 0 : 1; if (m === 'host') lobbySend(); showSelect(); } }, 'Équipe ' + (s.team ? 'B' : 'A')) :
       h('div', { class:'tag', style:'color:' + TEAMCOL[s.team || 0] }, 'Équipe ' + ((s.team || 0) ? 'B' : 'A'))) : null;
     const lvl = s.kind === 'cpu' ? h('select', { onchange() { s.lvl = parseInt(this.value, 10); } }, ...LVL_NAMES.map((n, k) => k ? h('option', Object.assign({ value:k }, k === s.lvl ? { selected:'selected' } : {}), k + ' · ' + n) : null)) : null;
-    return h('div', { class:'slot' + (S.active === i ? ' act' : '') + (s.kind === 'off' ? ' offslot' : ''), style:'border-color:' + PCOL[i], onclick:() => { if (editable(i)) { S.active = i; showSelect(); } } },
+    return tagSlot(i, h('div', { class:'slot' + (S.active === i ? ' act' : '') + (s.kind === 'off' ? ' offslot' : ''), style:'border-color:' + PCOL[i], onclick:() => { if (editable(i)) { S.active = i; showSelect(); } } },
       h('div', { class:'sh', style:'color:' + PCOL[i] }, 'P' + (i + 1)), kindBtn, tbtn, lvl,
       s.kind !== 'off' ? h('div', { class:'sn' }, ch ? ch.name + (s.shiny ? ' ✨' : '') + (s.lock ? ' 🔒' : '') + ' ' + talentIcons(ch) : (s.kind === 'remote' ? 'En attente…' : '—')) : null,
-      ch ? portraitEl(ch, s.shiny, 'sp') : null);
+      ch ? portraitEl(ch, s.shiny, 'sp') : null, slotControls(i, s, ch)));
   });
 
   const stageSel = h('select', { onchange() { S.stage = parseInt(this.value, 10); if (S.mode === 'host') lobbySend(); } },
@@ -278,9 +279,10 @@ function showSelect(mode) {
     h('div', { class:'sel-slots slots' }, cards),
     h('div', { class:'sel-opts opts' }, stageSel, (m === 'arcade' || m === 'horde' || (m === 'host' && S.horde)) ? diffSel : stockSel, itemSel, teamSel, ffSel, tourSel, pubSel, ruleSel, (m === 'host' ? btn('📨 Inviter un ami', () => showInvitePicker(), 'small') : null),
       btn('⚙️ Réglages', () => showSettings('keys', () => showSelect()), 'small'), btn('🧬 Fusion', () => showFusion(() => showSelect()), 'small')),
-    h('div', { class:'sel-search' }, search, typeSel, favBtn, h('div', { class:'hint' }, 'Touchez un Pokémon : évolution, chromatique ✨, verrou 🔒 · ☆ = favori · 🎲 = hasard'), favBarEl()),
+    h('div', { class:'sel-search' }, search, typeSel, favBtn, h('div', { class:'hint' }, 'Clic = choisir · clic droit = formes · ☆ = favori · 🎲 = hasard'), favBarEl()),
     roster,
     h('div', { class:'sel-foot row' }, btn('← Menu', showMenu), btn(startLabel, startFn, 'big go'))));
+  handsAttach();
 }
 
 function pickChar(i, shiny, lock) {
