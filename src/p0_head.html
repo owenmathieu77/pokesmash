@@ -184,6 +184,18 @@
   .hhints{max-width:96vw;text-align:center;font-size:11px;color:#9fb4f0;background:rgba(6,10,36,.7);border-radius:8px;padding:3px 10px;pointer-events:none;margin:2px auto}
   .sctl{display:flex;gap:4px;justify-content:center;margin-top:4px} .sbtn{background:#161a44;border:2px solid #3a4090;border-radius:8px;color:#fff;font-size:13px;line-height:1;padding:3px 7px;cursor:pointer} .sbtn:hover{background:#262c70;border-color:#ffd93b} .sbtn.on{background:#5a4a10;border-color:#ffd93b}
   .sel-slots .slot{min-width:150px} .sel-slots .slot .sp{width:56px;height:56px;image-rendering:pixelated}
+  .bigview{position:fixed;width:320px;z-index:4;display:flex;flex-direction:column;gap:6px;pointer-events:none;overflow:hidden} .bigview canvas{width:auto;max-width:100%;height:min(300px,34vh);aspect-ratio:320/300;align-self:center;border-radius:12px;border:2px solid rgba(160,190,255,.5);box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .bigview.pop .bv-name{animation:bvIn .35s both} @keyframes bvIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+  .bv-name{font:italic 900 24px 'Arial Black',Impact,system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #12307a;text-align:center} .bv-types{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+  .chip{padding:2px 10px;border-radius:12px;font-weight:700;font-size:12px;color:#111;border:2px solid rgba(255,255,255,.7)} .chip.alt{background:#1a2050;color:#ffe9a0}
+  .bv-tal{display:flex;flex-direction:column;gap:4px} .bvt{background:rgba(10,14,44,.8);border:1px solid #3a4090;border-radius:8px;padding:4px 8px;text-align:left;animation:bvIn .4s both} .bvt b{display:block;color:#ffd93b;font-size:12px} .bvt small{color:#cfd6ff;font-size:11px;line-height:1.2}
+  .podium{display:flex;gap:14px;align-items:flex-end;justify-content:center;margin:6px 0 10px;flex-wrap:wrap}
+  .pdcol{display:flex;flex-direction:column;align-items:center;gap:3px;width:150px;animation:pdRise .8s cubic-bezier(.2,1.4,.3,1) both;animation-delay:var(--d)} @keyframes pdRise{from{opacity:0;transform:translateY(80px) scale(.8)}to{opacity:1;transform:none}}
+  .pdcol.r0{width:176px} .pdmed{font-size:26px;animation:pdBob 1.2s ease-in-out infinite} @keyframes pdBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+  .pdcv{width:96px;height:96px;image-rendering:pixelated} .pdcol.r0 .pdcv{width:128px;height:128px} .pdnm{font-weight:800;font-size:13px;color:#fff;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pdst{width:100%;background:rgba(8,10,34,.75);border:2px solid var(--c);border-radius:10px;padding:4px 8px;font-size:11px;color:#cfd6ff} .pdst div{display:flex;justify-content:space-between} .pdst b{color:#ffd93b}
+  .pdbase{width:100%;background:linear-gradient(180deg,var(--c),rgba(8,10,34,.9));border-radius:8px 8px 0 0;display:flex;align-items:flex-start;justify-content:center;font:900 28px 'Arial Black',Impact,system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.5)} .pdmore{width:100%;text-align:center;font-size:11px;color:#9aa3c0}
+  .box:has(.podium){max-width:min(980px,96vw)}
 </style>
 </head>
 <body>

@@ -17,8 +17,8 @@ function setupMatch(cfg, si, sps) {
   G.projs = []; G.sparks = []; G.hitstop = 0; G.shake = 0; G.winner = -1; G.endT = 0; G.time = 0; G.stepN = 0;
   G.hazards = []; G.ball = null; G.ballT = 22; G.cine = null; G.rain = null;
   G.items = []; G.texts = []; G.itemsMode = cfg.itemsOverride || null; G.itemT = (ITEM_INTERVAL[G.itemsMode || SET.game.items] || 10) * .6; cam.init = false;
-  ruleInit(cfg.rule, cfg); G.train = cfg.train ? trainInit() : null;
-  G.env = newEnv(); G.gravM = 1; repReset(); G.lights = []; G.confetti = []; G.koCam = null; G.slow = 0; G.overAt = 0;
+  ruleInit(cfg.rule, cfg); G.train = cfg.train ? trainInit() : null; G.ms = (cfg.horde || cfg.train || cfg.mode === 'arcade') ? null : G.fighters.map(() => msNew()); G.hudSp = [];
+  G.env = newEnv(); G.gravM = 1; repReset(); G.lights = []; G.confetti = []; G.shocks = []; G.plFx = []; G.wob = null; G.koCam = null; G.slow = 0; G.overAt = 0;
   G.cd = 2.4; G.go = 0; G.paused = false; G.localIn = [blank(), blank(), blank(), blank()]; netEvents = [];
   G.cfg = cfg; G.mode = cfg.mode; G.onEnd = onMatchEnd; G.me = -1; G.teamMode = !!cfg.teams; G.ff = !!cfg.ff; G.winTeam = -1; G.darkT = 0; G.evo = null; G.horde = cfg.horde ? { wave:0, score:0, kills:0, state:'prep', t:3, diff:cfg.diff || 'normal' } : null; G.banner = null;
   if (cfg.mode !== 'arcade') G.arcade = null;

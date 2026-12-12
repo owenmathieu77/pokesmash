@@ -79,8 +79,7 @@ function drawFighter(f) {
   if (f.state === 'dead') return;
   const ch = f.ch;
   if (f.state === 'spawn') { ctx.fillStyle = 'rgba(120,200,255,.55)'; ctx.fillRect(f.x - 48, f.y + 2, 96, 6); }
-  ctx.fillStyle = 'rgba(0,0,0,.28)';
-  ctx.beginPath(); ctx.ellipse(f.x, f.y + 2, ch.w * .6, 5, 0, 0, Math.PI * 2); ctx.fill();
+  drawShadow(f);
   let alpha = 1;
   if (f.inv > 0 && !(f.star > 0) && Math.floor(f.inv * 12) % 2 === 0 && f.state !== 'spawn' && f.state !== 'dodge') alpha = .45;
   if (f.ghost === 1) alpha = .25; else if (f.ghost === 2) alpha = .6;
@@ -98,23 +97,7 @@ function drawFighter(f) {
   if (f.star > 0) { ctx.fillStyle = `hsla(${(G.time * 600) % 360},100%,60%,.35)`; ctx.beginPath(); ctx.ellipse(f.x, cy, ch.w * 1.0, ch.h * .8, 0, 0, Math.PI * 2); ctx.fill(); }
   const af = animFor(f), an = pickAnim(f.sp, af.n), key = af.n[0] + f.state, gs = f.giant > 0 ? 1.3 : 1;
   if (gs !== 1) { ctx.save(); ctx.translate(f.x, f.y); ctx.scale(gs, gs); ctx.translate(-f.x, -f.y); }
-  if (key !== f.akey) { f.akey = key; f.at = 0; }
-  f.at += fdt;
-  if (an) {
-    const n = an.durs.length; let fi = 0;
-    if (af.mode === 'prog') fi = Math.min(n - 1, Math.floor(clamp(af.p, 0, .999) * n));
-    else {
-      const total = an.durs.reduce((a, b) => a + b, 0) / 60 || 1; let t = (f.at % total) * 60, acc = 0;
-      for (let i = 0; i < n; i++) { acc += an.durs[i]; if (t < acc) { fi = i; break; } }
-    }
-    const row = f.face > 0 ? 2 : 6, an2 = an.anch && an.anch[row] && an.anch[row][fi];
-    const ok2 = an2 && an2.y > an.fh * .35, ax = ok2 ? an2.x : an.fw / 2, ay = ok2 ? an2.y : an.fh - 6;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(an.img, fi * an.fw, row * an.fh, an.fw, an.fh, Math.round(f.x - ax * SC), Math.round(f.y - ay * SC), an.fw * SC, an.fh * SC);
-  } else {
-    ctx.fillStyle = ch.color; ctx.beginPath(); ctx.roundRect(f.x - ch.w / 2, f.y - ch.h, ch.w, ch.h, 8); ctx.fill();
-    ctx.fillStyle = '#000'; ctx.fillRect(f.x + f.face * 6 - 3, f.y - ch.h + 12, 6, 6);
-  }
+  drawSprite(f, af, an, key, alpha);
   if (f.status) {
     const tt2 = performance.now() / 1000;
     if (f.status === 'burn') for (let i = 0; i < 5; i++) { const ph = (tt2 * 2.2 + i * .37) % 1; ctx.fillStyle = `rgba(255,${120 + 100 * ph},30,${1 - ph})`; ctx.beginPath(); ctx.ellipse(f.x + (i - 2) * ch.w * .25, f.y - ch.h * (.15 + .8 * ph), 5 * (1 - ph * .5), 8 * (1 - ph * .4), 0, 0, 7); ctx.fill(); }
@@ -178,12 +161,14 @@ function drawItem(it, t) {
 
 // ---------------------------------------------------------------- HUD
 function drawHud() {
-  const fs = G.fighters.filter(f => !f.hidden && !(G.horde && f.team === 1 && f.stocks <= 0)), n = fs.length, gap = 10, pw = Math.min(380, (W - 40 - (n - 1) * gap) / n);
-  const x0 = (W - (n * pw + (n - 1) * gap)) / 2, y = hudTop() ? 32 : H - 86, compact = pw < 300;
+  const fs = G.fighters.filter(f => !f.hidden && !(G.horde && f.team === 1 && f.stocks <= 0)), n = fs.length, gap = 10, pw = Math.min(380, (W / hudScale() - 40 - (n - 1) * gap) / n);
+  const x0 = (W - (n * pw + (n - 1) * gap)) / 2, y = (SET.game.hudPos === 'top' || (SET.game.hudPos !== 'bottom' && hudTop())) ? 32 : H - 86, compact = pw < 300;
   if (n > 4) { drawHudMini(fs); return; }
+  ctx.save(); hudRowXf(y);
   fs.forEach((f, i) => {
     const x = x0 + i * (pw + gap);
-    ctx.fillStyle = 'rgba(8,10,24,.72)'; ctx.beginPath(); ctx.roundRect(x, y, pw, 72, 12); ctx.fill();
+    ctx.save(); hudXf(x, y, pw);
+    ctx.fillStyle = hudBg(); ctx.beginPath(); ctx.roundRect(x, y, pw, 72, 12); ctx.fill();
     hudFrame(f, x, y, pw);
     const pt = getPortrait(f.ch, f.shiny), ps = compact ? 52 : 60;
     if (pt) drawPortrait(pt, x + 8, y + 8, ps); else { ctx.fillStyle = f.ch.color; ctx.fillRect(x + 8, y + 8, ps, ps); }
@@ -192,7 +177,7 @@ function drawHud() {
     const kk = clamp(f.pct / 160, 0, 1);
     ctx.fillStyle = dmgColor(f);
     ctx.font = 'bold ' + (compact ? 28 : 34) + 'px system-ui,sans-serif';
-    ctx.fillText(Math.floor(f.pct) + '%', x + ps + 16, y + 58);
+    drawPct(f, x + ps + 16, y + 58);
     const ms = f.stocks > 9 ? 0 : Math.max(1, Math.min(6, f.maxStocks || 3)); if (f.stocks > 9) { ctx.fillStyle = f.ch.color; ctx.font = 'bold 22px system-ui,sans-serif'; ctx.textAlign = 'right'; ctx.fillText('∞', x + pw - 14, y + 44); ctx.textAlign = 'left'; }
     for (let s = 0; s < ms; s++) {
       ctx.fillStyle = s < f.stocks ? f.ch.color : 'rgba(255,255,255,.15)';
@@ -201,14 +186,13 @@ function drawHud() {
     ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(x + pw - 76, y + 56, 62, 6);
     ctx.fillStyle = '#9fd8ff'; ctx.fillRect(x + pw - 76, y + 56, 62 * clamp(f.shield / 100, 0, 1), 6);
     drawTalentRings(f, x, y, pw);
-    if (f.ult > 0 || f.ultReady) {
-      const bx0 = x + ps + 16, bw = pw - ps - 30; ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(bx0, y + 64, bw, 5);
-      ctx.fillStyle = f.ultReady ? `hsl(${(performance.now() / 3) % 360},100%,60%)` : '#ffd93b'; ctx.fillRect(bx0, y + 64, bw * (f.ultReady ? 1 : f.ult / 100), 5);
-      if (f.ultReady) { ctx.font = 'bold 10px system-ui,sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText('⭐ SMASH PRÊT', bx0, y + 62); }
-    }
+    drawSmashBar(f, x, y, pw, ps);
     const eff = (f.buff > 0 ? '💪' : '') + (f.haste > 0 ? '👟' : '') + (f.barrier > 0 ? '🛡️' : '') + (f.star > 0 ? '⭐' : '') + (f.status === 'burn' ? '🔥' : f.status === 'para' ? '⚡' : f.status === 'poison' ? '☠️' : '') + (f.giant > 0 ? '🍄' : '') + (f.regen > 0 ? '🌿' : '') + (f.jumpB > 0 ? '🚀' : '') + (f.held ? ITEMS[f.held].emoji + (f.uses > 0 ? f.uses : '') : '');
     if (eff) { ctx.font = '13px system-ui,sans-serif'; ctx.textAlign = 'right'; ctx.fillText(eff, x + pw - 12, y + 18); }
+    ctx.restore();
   });
+  ctx.restore();
+  drawHudSparks();
 }
 function drawHudMini(fs) {                              // 5 à 8 combattants : panneaux compacts
   const n = fs.length, g = 5, pw = (W - 12 - (n - 1) * g) / n, y = hudTop() ? 32 : H - 70;
@@ -251,10 +235,10 @@ function drawFight(t) {
   ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
   if (G.shake > 0) ctx.translate(rnd(-1, 1) * G.shake * .6, rnd(-1, 1) * G.shake * .6);
   worldBack(def, t);
-  for (const p of G.plats) drawPlat(p, def, t);
+  for (const p of G.plats) drawPlat(p, def, t); drawPlatFx(def, t);
   for (const it of G.items) drawItem(it, t);
   drawRuleWorld(t);
-  for (const f of G.fighters) { drawAura(f); cosmTrail(f); if (f.ghostT > 0) ctx.globalAlpha = .4; drawFighter(f); ctx.globalAlpha = 1; if (f.boss && !f.hidden && f.state !== 'dead') drawBossMark(f); }
+  for (const f of G.fighters) { fxPre(f); drawAura(f); cosmTrail(f); if (f.ghostT > 0) ctx.globalAlpha = .4; drawFighter(f); ctx.globalAlpha = 1; drawSwoosh(f); if (f.boss && !f.hidden && f.state !== 'dead') drawBossMark(f); }
   for (const p of G.projs) { drawProj(p); projTrail(p); }
   for (const hz of G.hazards) drawHazard(hz, t);
   if (G.ball) drawBall(G.ball, t);
@@ -265,7 +249,7 @@ function drawFight(t) {
   drawLights();
   worldFront(def, t);
   ctx.restore();
-  drawForeground(def, t); drawPost(def); drawWeather(def, t);
+  drawForeground(def, t); drawGhosts(def); drawPost(def); drawWeather(def, t); drawTimeOfDay(def); drawShocks(); drawStorm(); drawOffscreen();
   drawWind(); drawCine(); drawEvo(); drawBanner(); drawCinema(); drawIntro(); victoryFront(t); drawRuleHud(); drawTrainHud();
   drawHud();
   ctx.textAlign = 'center';
@@ -369,7 +353,7 @@ function drawBall(b, t) {
   ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.font = 'bold 30px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('S', b.x, b.y + 11);
   for (let i = 0; i < (b.hpMax || 5); i++) { ctx.fillStyle = i < b.hp ? '#ffe45a' : 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.arc(b.x - ((b.hpMax || 5) - 1) * 6 + i * 12, b.y - r - 14, 4, 0, 7); ctx.fill(); }
 }
-function drawCine() {
+function drawCineOld() {
   const c = G.cine; if (!c || c.t <= 0) return;
   c.t -= fdt; const a = clamp(Math.min(c.t / .25, (c.max - c.t) / .12), 0, 1), f = G.fighters[c.idx];
   const sx = f ? W / 2 + (f.x - cam.x) * cam.z : W / 2, sy = f ? H / 2 + (f.y - f.ch.h / 2 - cam.y) * cam.z : H / 2;
@@ -384,7 +368,7 @@ function drawCine() {
 }
 
 
-function drawEvo() {
+function drawEvoOld() {
   const e = G.evo; if (!e || e.t <= 0) return;
   e.t -= fdt; const f = G.fighters[e.idx], pr = 1 - e.t / e.max;
   const sx = f ? W / 2 + (f.x - cam.x) * cam.z : W / 2, sy = f ? H / 2 + (f.y - f.ch.h / 2 - cam.y) * cam.z : H / 2;

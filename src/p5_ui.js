@@ -342,7 +342,7 @@ function startFromSelect() {
 
 // ---------------------------------------------------------------- ÉCRANS DE FIN / PAUSE
 function endOverlay(title, sub, ...buttons) {
-  show(true, h('div', { class:'box' }, h('div', { class:'title sm' }, title), sub ? h('div', { class:'sub' }, sub) : null, h('div', { class:'col' }, ...buttons, ...replayButtons())));
+  show(true, h('div', { class:'box' }, h('div', { class:'title sm' }, title), sub ? h('div', { class:'sub' }, sub) : null, podiumEl(), h('div', { class:'col' }, ...buttons, ...replayButtons())));
 }
 function winnerTitle(w) { return G.teamMode && G.winTeam >= 0 ? 'Équipe ' + (G.winTeam ? 'Rouge' : 'Bleue') + ' gagne !' : fighterName(w) + ' gagne !'; }
 function fighterName(f) { return (f.kind === 'cpu' ? 'CPU' : 'P' + (f.idx + 1)) + ' (' + f.ch.name + ')'; }
@@ -355,7 +355,7 @@ function onMatchEnd() {
   if (cfg.mode === 'versus') {
     endOverlay(winnerTitle(w), null, btn('Revanche', () => launchMatch(cfg), 'big'), btn('Choix des combattants', () => showSelect()), btn('Menu principal', showMenu));
   } else if (cfg.mode === 'host') {
-    NET.broadcast({ t:'end', w:G.winner, wt:G.winTeam });
+    NET.broadcast({ t:'end', w:G.winner, wt:G.winTeam, sx:msPack() });
     endOverlay(winnerTitle(w), 'Vous êtes l\'hôte.', btn('Revanche', () => launchMatch(cfg), 'big'), btn('Retour au salon', () => { NET.broadcast({ t:'lobbyback' }); lobbySend(); showSelect(); }), btn('Quitter', showMenu));
   } else if (cfg.mode === 'arcade') arcadeEnd(G.winner === 0);
 }

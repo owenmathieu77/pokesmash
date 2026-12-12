@@ -65,6 +65,7 @@ function handsAttach() {
   }
   for (let k = 0; k < S.slots.length; k++) if (hActive(k)) { const hd = h('div', { class:'hhand', style:'--c:' + PCOL[k] }); hd.dataset.k = k; hd.innerHTML = HAND_SVG + '<i>P' + (k + 1) + '</i>'; layer.appendChild(hd); }
   const hint = h('div', { class:'hhints' }, '🖱️ souris : clic = choisir · clic droit = formes · ', '🎮 A choisir/jeton · B annuler · Y ✨ · X 🔒 · LB/RB forme · LT/RT type · ⧉ favoris · ☰ lancer · stick droit : défiler', ' · ⌨️ flèches + Entrée · R ✨ · F 🔒 · Q/E forme · 1-4 : joueur de la souris'); const foot = sel.querySelector('.sel-foot'); if (foot) sel.insertBefore(hint, foot); else sel.appendChild(hint);
+  bvAttach(sel, g);
   if (HS.mouseActive) sel.classList.add('hidecur');
   if (!HS.raf) { HS.last = performance.now(); HS.raf = requestAnimationFrame(handLoop); }
 }
@@ -104,6 +105,7 @@ function handLoop(now) {
   for (const hd of layer.querySelectorAll('.hhand')) { const k = +hd.dataset.k, H = HS.hands[k]; if (!H) continue; hd.style.transform = 'translate(' + (H.x - 16) + 'px,' + (H.y - 4) + 'px)' + (H.hold >= 0 ? ' scale(.92)' : ''); if (H.src === 'touch') hd.style.opacity = .55; else hd.style.opacity = 1; const el = document.elementFromPoint(H.x, H.y), c = el && el.closest && el.closest('.cell'); if (c) { hovered.add(c); c.style.setProperty('--hc', PCOL[k]); } }
   for (const c of sel.querySelectorAll('.cell.hov')) if (!hovered.has(c)) c.classList.remove('hov');
   for (const c of hovered) { if (!c.classList.contains('hov')) { c.classList.add('hov'); bmTick(); } }
+  bvTick(now);
   HS.raf = requestAnimationFrame(handLoop);
 }
 addEventListener('pointermove', e => {

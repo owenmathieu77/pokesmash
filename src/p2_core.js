@@ -20,7 +20,7 @@ const DEFAULTS = {
   touch:{ mode:'auto', size:1, opacity:.65, left:false, flick:false, vib:true, grabBtn:true },
   audio:{ vol:.7, music:.5 },
   net:{ nick:'', server:'' },
-  game:{ items:'normal', itemTypes:{}, shake:true, hitboxes:false, hints:true, stocks:3, cpu:5, camera:true, quality:'auto', fps:false, smash:'both', evo:'on', types:'on' },
+  game:{ items:'normal', itemTypes:{}, shake:true, hitboxes:false, hints:true, stocks:3, cpu:5, camera:true, quality:'auto', fps:false, smash:'both', evo:'on', types:'on', hud:'type', hudScale:100, hudPos:'auto', pctShake:'on', outline:'on', squash:'on', smear:'on', shadows:'on', shock:'on', tod:'on' },
 };
 function mergeInto(a, b) {
   for (const k in b) {
@@ -716,7 +716,7 @@ function respawn(f) {
 }
 function ko(f) {
   { const k = G.fighters[f.lastHit]; if (k && k !== f && hasT(k, 'momentum')) { k.mom = 12; fxText(k.x, k.y - k.ch.h - 24, '🐲 Fureur !', '#ff9a4a'); } }
-  repMark('ko', f); statKo(f); koCamStart(f); fxSfx('cry:' + f.ch.id + ':ko');
+  repMark('ko', f); statKo(f); msKo(f); koCamStart(f); fxSfx('cry:' + f.ch.id + ':ko');
   f.stocks--; fxSfx('ko'); fxShake(14);
   const bd = G.stage.bounds, sx = clamp(f.x, bd.l, bd.r), sy = clamp(f.y, bd.t, bd.b);
   fxSparks(sx, sy, '#ffffff', 30, 520); fxSparks(sx, sy, f.ch.color, 30, 420);
@@ -866,7 +866,7 @@ function readyUlt(f) {
   fxText(f.x, f.y - f.ch.h - 30, '⭐ SMASH PRÊT : spécial neutre !', '#ffe45a');
 }
 function startUlt(f) {
-  repMark('ult', f); statUlt(f); fxSfx('cry:' + f.ch.id + ':ult');
+  repMark('ult', f); statUlt(f); msUlt(f); fxSfx('cry:' + f.ch.id + ':ult');
   const u = ultOf(f.ch);
   f.ultDef = u; f.ultReady = false; f.ult = 0; f.ultF = {}; f.state = 'attack'; f.move = { kind:'ult', dur:u.dur, anim:['Charge','Attack','Strike','Pose'] };
   f.mname = 'ult'; f.mt = 0; f.st = 0; f.hitSet = new Set(); f.inv = Math.max(f.inv, u.dur + .8); f.vx = 0; f.vy = 0;
@@ -1009,11 +1009,11 @@ function swapChar(f, idx) {
 }
 function evolveFighter(f, idx) {
   statEvo(f);
-  const old = f.ch; if (!f.baseCh) { f.baseCh = old; f.baseSp = f.sp; }
+  const old = f.ch, oldSp = f.sp; if (!f.baseCh) { f.baseCh = old; f.baseSp = f.sp; }
   swapChar(f, idx);
   f.pct = Math.max(0, f.pct - 30); f.inv = Math.max(f.inv, 1.6); f.shield = 100; f.status = null; f.airJumps = f.ch.air;
   if (f.state === 'attack' || f.state === 'hurt' || f.state === 'stun' || f.state === 'dodge' || f.state === 'shield') { f.state = 'free'; f.move = null; f.st = 0; }
-  G.hitstop = Math.max(G.hitstop, .85); G.evo = { t:.85, max:.85, idx:f.idx, from:old.name, to:f.ch.name };
+  G.hitstop = Math.max(G.hitstop, 1.5); G.evo = { t:1.5, max:1.5, idx:f.idx, from:old.name, to:f.ch.name, oldSp };
   fxSfx('evo'); fxShake(8); fxSparks(f.x, f.y - f.ch.h / 2, '#ffffff', 40, 520); fxSparks(f.x, f.y - f.ch.h / 2, f.ch.color, 24, 400);
   fxText(f.x, f.y - f.ch.h - 36, '✨ ' + old.name + ' → ' + f.ch.name + ' !', '#ffffff');
   if (G.net === 'host') netEvents.push(['ev', f.idx, idx, 1]);

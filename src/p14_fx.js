@@ -8,9 +8,12 @@ const typeIconOf = ch => TYPE_ICON[ultTypeOf(ch)] || '⚪';
 
 // ---------------------------------------------------------------- 1. HUD habillé par type
 function hudFrame(f, x, y, pw) {
+  const st = SET.game.hud || 'type';
+  if (st === 'minimal') { if (typeof cosmeticFrame === 'function') cosmeticFrame(f, x, y, pw); return; }
+  if (st === 'classic') { ctx.strokeStyle = tcol(f); ctx.lineWidth = 3; ctx.stroke(); if (typeof cosmeticFrame === 'function') cosmeticFrame(f, x, y, pw); return; }
   const tc = typeColorOf(f.ch), pc = tcol(f), g = ctx.createLinearGradient(x, y, x + pw, y + 72);
   g.addColorStop(0, pc); g.addColorStop(.55, tc); g.addColorStop(1, pc);
-  ctx.strokeStyle = g; ctx.lineWidth = 3; ctx.stroke();
+  ctx.save(); if (st === 'neon') { ctx.shadowColor = tc; ctx.shadowBlur = 14; } ctx.strokeStyle = g; ctx.lineWidth = st === 'neon' ? 3.5 : 3; ctx.stroke(); ctx.restore();
   ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, pw, 72, 12); ctx.clip();
   const [r, gg, b] = hexRgb(tc), tg = ctx.createLinearGradient(x, y, x + pw, y);
   tg.addColorStop(0, 'rgba(' + r + ',' + gg + ',' + b + ',.9)'); tg.addColorStop(1, 'rgba(' + r + ',' + gg + ',' + b + ',.1)'); ctx.fillStyle = tg; ctx.fillRect(x, y, pw, 4);
@@ -57,6 +60,8 @@ function fxTypeLocal(type, x, y, dir, dmg) {
   }
   if (d.ring) G.sparks.push({ x, y, vx:0, vy:0, life:.3, max:.3, color:d.cols[0], r:10, shape:'ring', g:0, drag:1, grow:80 });
   addLight(x, y, 90 + (dmg || 8) * 3, d.cols[0], .22, .55);
+  if ((dmg || 0) >= 13) addShock(x, y, 160 + dmg * 5);
+  impactDebris(x, y, dmg || 0);
 }
 function fxTypeHit(type, x, y, dir, dmg) { fxTypeLocal(type, x, y, dir, dmg); if (G.net === 'host') netEvents.push(['te', type, Math.round(x), Math.round(y), dir, Math.round(dmg)]); }
 function drawSparks() {
@@ -70,6 +75,7 @@ function drawSparks() {
       case 'shard': ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.beginPath(); ctx.moveTo(0, -s.r); ctx.lineTo(s.r * .6, s.r); ctx.lineTo(-s.r * .6, s.r); ctx.closePath(); ctx.fill(); ctx.restore(); break;
       case 'ring': ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(s.x, s.y, s.r + (1 - a) * (s.grow || 60), 0, 7); ctx.stroke(); break;
       case 'star': ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? s.r * .35 : s.r, an = i * Math.PI / 4; ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r); } ctx.closePath(); ctx.fill(); ctx.restore(); break;
+      case 'puff': ctx.globalAlpha = a * .8; ctx.beginPath(); ctx.arc(s.x, s.y, s.r + (1 - a) * (s.grow || 10), 0, 7); ctx.fill(); break;
       case 'bubble': ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.stroke(); break;
       case 'streak': ctx.lineWidth = s.r; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * .04, s.y - s.vy * .04); ctx.stroke(); break;
       case 'wisp': ctx.globalAlpha = a * .7; ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (1.3 - a * .4), 0, 7); ctx.fill(); break;

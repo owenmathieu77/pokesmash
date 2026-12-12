@@ -110,6 +110,7 @@ function hitMods(att, v, dmg, spec) {
   return dmg;
 }
 function postHit(att, v, dmg) {
+  msHit(att, v, dmg);
   if (G.rule === 'bomb' && G.R.holder === att.idx && v.idx !== att.idx && G.R.cool <= 0 && v.state !== 'dead') { G.R.holder = v.idx; G.R.cool = .8; fxText(v.x, v.y - v.ch.h - 30, '💣 Tag !', '#ff6a3a', 20); fxSfx('boom'); }
   if (G.train && att === G.fighters[0]) trainHit(dmg);
 }
@@ -152,7 +153,7 @@ function ruleTick(dt) {
     if (R.holder < 0 || !G.fighters[R.holder] || G.fighters[R.holder].stocks <= 0) { if (al.length) { R.holder = al[Math.floor(Math.random() * al.length)].idx; R.t = R.max; } return; }
     R.t -= dt;
     if (R.t <= 0) {
-      const f = G.fighters[R.holder]; launch(f, ENV_FIRE, 32, 760, 3.2, 80, f.x > 0 ? -1 : 1, f.x, f.y - 30); fxShake(16); fxSparks(f.x, f.y - 30, '#ff7a2b', 40, 520); fxSfx('boom'); addLight(f.x, f.y - 30, 280, '#ff9a4a', .5, .8);
+      const f = G.fighters[R.holder]; launch(f, ENV_FIRE, 32, 760, 3.2, 80, f.x > 0 ? -1 : 1, f.x, f.y - 30); fxShake(16); addShock(f.x, f.y - 30, 420); fxSparks(f.x, f.y - 30, '#ff7a2b', 40, 520); fxSfx('boom'); addLight(f.x, f.y - 30, 280, '#ff9a4a', .5, .8);
       R.max = Math.max(5, R.max - .7); const o = al.filter(x => x !== f); R.holder = o.length ? o[Math.floor(Math.random() * o.length)].idx : -1; R.t = R.max;
     }
   } else if (G.rule === 'rings') {

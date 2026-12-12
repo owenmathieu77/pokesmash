@@ -92,6 +92,13 @@ function showSettings(tab, back) {
     body.appendChild(optSelect('Qualité graphique', [['auto', 'Automatique (s\'adapte aux performances)'], ['high', 'Haute'], ['mid', 'Moyenne'], ['low', 'Basse (téléphones lents)']], () => SET.game.quality, v => { SET.game.quality = v; }));
     body.appendChild(optToggle('Afficher les FPS', () => SET.game.fps, v => { SET.game.fps = v; }));
     body.appendChild(optSelect('Attaques ultimes', [['both', 'Barre Smash + Boule Smash'], ['ball', 'Boule Smash seulement'], ['bar', 'Barre Smash seulement'], ['off', 'Désactivées']], () => SET.game.smash, v => { SET.game.smash = v; }));
+    body.appendChild(h('div', { class:'sub' }, '🎨 Graphismes'));
+    [['outline', 'Contour coloré des combattants'], ['squash', 'Étirement / écrasement'], ['smear', 'Traînées de mouvement'], ['shadows', 'Ombres projetées et reflets'], ['shock', 'Ondes de choc'], ['tod', 'Jour/nuit et orage']].forEach(([k, l]) => body.appendChild(optSelect(l, [['on', 'Activé'], ['off', 'Désactivé']], () => SET.game[k] || 'on', v => { SET.game[k] = v; })));
+    body.appendChild(h('div', { class:'sub' }, '📊 Interface de combat'));
+    body.appendChild(optSelect('Style du HUD', [['type', 'Par type'], ['classic', 'Classique'], ['neon', 'Néon'], ['minimal', 'Minimal']], () => SET.game.hud || 'type', v => { SET.game.hud = v; }));
+    body.appendChild(optSelect('Taille du HUD', [['70', '70 %'], ['85', '85 %'], ['100', '100 %'], ['120', '120 %'], ['140', '140 %']], () => String(SET.game.hudScale || 100), v => { SET.game.hudScale = parseInt(v, 10); }));
+    body.appendChild(optSelect('Position du HUD', [['auto', 'Automatique'], ['bottom', 'En bas'], ['top', 'En haut']], () => SET.game.hudPos || 'auto', v => { SET.game.hudPos = v; }));
+    body.appendChild(optSelect('Vibration du pourcentage', [['on', 'Activée'], ['off', 'Désactivée']], () => SET.game.pctShake || 'on', v => { SET.game.pctShake = v; }));
     body.appendChild(optSelect('Efficacité des types (×1,25 / ×0,8)', [['on', 'Activée'], ['off', 'Désactivée']], () => SET.game.types, v => { SET.game.types = v; }));
     body.appendChild(optSelect('Évolution en combat', [['on', 'Activée (à 60 % / 100 % de dégâts)'], ['off', 'Désactivée']], () => SET.game.evo, v => { SET.game.evo = v; }));
     body.appendChild(optToggle('Caméra automatique (zoom et suivi)', () => SET.game.camera, v => { SET.game.camera = v; }));
