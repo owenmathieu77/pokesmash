@@ -70,15 +70,24 @@ function handsAttach() {
   if (!HS.raf) { HS.last = performance.now(); HS.raf = requestAnimationFrame(handLoop); }
 }
 function tokenAnchors() {                                              // place chaque jeton sur la case de son Pokémon
-  const g = document.querySelector('.sel-grid'); if (!g) return; const gr = g.getBoundingClientRect(), seen = {};
+  const g = document.querySelector('.sel-grid'); if (!g) return; const gr = g.getBoundingClientRect(), seen = {}, rects = new Map();
   for (const t of document.querySelectorAll('.htoken')) {
-    const k = +t.dataset.s, s = S.slots[k], H = HS.hands[k]; let x = -999, y = -999, vis = false;
-    if (HS.hands.some(hh => hh && hh.hold === k)) { const hh = HS.hands.find(q => q && q.hold === k); x = hh.x + 14; y = hh.y + 22; vis = true; t.classList.add('held'); }
-    else {
-      t.classList.remove('held');
-      if (s && s.kind !== 'off' && s.char >= 0) { const ci = s.char, fi = famOfCi(ci), cell = fi >= 0 ? g.querySelector('.cell[data-fi="' + fi + '"]') : g.querySelector('.cell.cust[data-ci="' + ci + '"]'); if (cell) { const r = cell.getBoundingClientRect(); seen[cell.dataset.fi + cell.dataset.ci] = (seen[cell.dataset.fi + cell.dataset.ci] || 0) + 1; x = r.left + 15 + (seen[cell.dataset.fi + cell.dataset.ci] - 1) * 18; y = r.top + 15; vis = r.top > gr.top - 4 && r.bottom < gr.bottom + 4; } }
+    const k = +t.dataset.s, s = S.slots[k], H = HS.hands[k]; let x = -999, y = -999, vis = false, held = false;
+    const hh = HS.hands.find(q => q && q.hold === k);
+    if (hh) { x = hh.x + 14; y = hh.y + 22; vis = true; held = true; }
+    else if (s && s.kind !== 'off' && s.char >= 0) {
+      const ci = s.char, fi = famOfCi(ci), cell = fi >= 0 ? g.querySelector('.cell[data-fi="' + fi + '"]') : g.querySelector('.cell.cust[data-ci="' + ci + '"]');
+      if (cell) {
+        let r = rects.get(cell); if (!r) { r = cell.getBoundingClientRect(); rects.set(cell, r); }   // une seule lecture de layout par case
+        const key = cell.dataset.fi + cell.dataset.ci; seen[key] = (seen[key] || 0) + 1;
+        x = r.left + 15 + (seen[key] - 1) * 18; y = r.top + 15; vis = r.top > gr.top - 4 && r.bottom < gr.bottom + 4;
+      }
     }
-    t.style.transform = 'translate(' + (x - 15) + 'px,' + (y - 15) + 'px)'; t.style.opacity = vis ? 1 : 0; t.dataset.x = x; t.dataset.y = y; t.dataset.vis = vis ? '1' : '0';
+    if (t._held !== held) { t._held = held; t.classList.toggle('held', held); }
+    if (t._tx !== x || t._ty !== y || t._vis !== vis) {
+      t._tx = x; t._ty = y; t._vis = vis;
+      t.style.transform = 'translate(' + (x - 15) + 'px,' + (y - 15) + 'px)'; t.style.opacity = vis ? 1 : 0; t.dataset.x = x; t.dataset.y = y; t.dataset.vis = vis ? '1' : '0';
+    }
   }
 }
 function handLoop(now) {
@@ -102,7 +111,7 @@ function handLoop(now) {
     for (const n in cur) { if (cur[n] && !H.prev[n]) handAct(k, n); } H.prev = cur;
   }
   tokenAnchors();
-  for (const hd of layer.querySelectorAll('.hhand')) { const k = +hd.dataset.k, H = HS.hands[k]; if (!H) continue; hd.style.transform = 'translate(' + (H.x - 16) + 'px,' + (H.y - 4) + 'px)' + (H.hold >= 0 ? ' scale(.92)' : ''); if (H.src === 'touch') hd.style.opacity = .55; else hd.style.opacity = 1; const el = document.elementFromPoint(H.x, H.y), c = el && el.closest && el.closest('.cell'); if (c) { hovered.add(c); c.style.setProperty('--hc', PCOL[k]); } }
+  for (const hd of layer.querySelectorAll('.hhand')) { const k = +hd.dataset.k, H = HS.hands[k]; if (!H) continue; const op = H.src === 'touch' ? .55 : 1, tr = 'translate(' + (H.x - 16) + 'px,' + (H.y - 4) + 'px)' + (H.hold >= 0 ? ' scale(.92)' : ''); if (hd._tr !== tr) { hd._tr = tr; hd.style.transform = tr; } if (hd._op !== op) { hd._op = op; hd.style.opacity = op; } const el = document.elementFromPoint(H.x, H.y), c = el && el.closest && el.closest('.cell'); if (c) { hovered.add(c); c.style.setProperty('--hc', PCOL[k]); } }
   for (const c of sel.querySelectorAll('.cell.hov')) if (!hovered.has(c)) c.classList.remove('hov');
   for (const c of hovered) { if (!c.classList.contains('hov')) { c.classList.add('hov'); bmTick(); } }
   bvTick(now);

@@ -2,8 +2,8 @@
 // ================================================================ GRAPHISMES 2 : contour, étirement, traînées, poussière, ombres, reflets, ultimes, ondes, jour/nuit, plateformes, évolution
 let silUid = 1; const SILC = new Map();
 function silOf(an, fi, row, color) {
-  if (!an.uid) an.uid = silUid++; const k = an.uid + '|' + fi + '|' + row + '|' + color; let c = SILC.get(k); if (c) return c;
-  if (SILC.size > 800) SILC.clear();
+  if (!an.uid) an.uid = silUid++; const k = an.uid + '|' + fi + '|' + row + '|' + color; let c = SILC.get(k); if (c) { SILC.delete(k); SILC.set(k, c); return c; }
+  if (SILC.size > 1400) SILC.delete(SILC.keys().next().value);
   c = document.createElement('canvas'); c.width = an.fw; c.height = an.fh; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
   x.drawImage(an.img, fi * an.fw, row * an.fh, an.fw, an.fh, 0, 0, an.fw, an.fh); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, an.fw, an.fh); SILC.set(k, c); return c;
 }
@@ -12,6 +12,19 @@ function silOfImg(img, color) {
   const k = (img.src || '') + color; let c = silImgC.get(k); if (c) return c; if (silImgC.size > 80) silImgC.clear();
   c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
   x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); silImgC.set(k, c); return c;
+}
+// contour pré-composé : frame + 8 silhouettes décalées dans un seul canevas, mis en cache par (animation, frame, ligne, couleur, épaisseur)
+const OUTL = new Map(), OUTL_LIMIT = 420;
+function outlOf(an, fi, row, color, pad) {
+  if (!an.uid) an.uid = silUid++; const k = an.uid + '|' + fi + '|' + row + '|' + color + '|' + pad;
+  let e = OUTL.get(k); if (e) { OUTL.delete(k); OUTL.set(k, e); return e; }
+  if (OUTL.size >= OUTL_LIMIT) OUTL.delete(OUTL.keys().next().value);
+  const cw = an.fw + pad * 2, chh = an.fh + pad * 2, c = document.createElement('canvas'); c.width = cw; c.height = chh;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  const sil = silOf(an, fi, row, color), d = Math.max(1, Math.round(pad * .7));
+  for (const [dx, dy] of [[-pad, 0], [pad, 0], [0, -pad], [0, pad], [-d, -d], [d, -d], [-d, d], [d, d]]) x.drawImage(sil, pad + dx, pad + dy);
+  x.drawImage(an.img, fi * an.fw, row * an.fh, an.fw, an.fh, pad, pad, an.fw, an.fh);
+  e = { cv:c, pad }; OUTL.set(k, e); return e;
 }
 function spBlit(L, x, y, alpha, color) {            // L : { an, fi, row, ax, ay } ; dessine la frame (ou sa silhouette colorée)
   ctx.globalAlpha = alpha; const an = L.an;
@@ -78,14 +91,14 @@ function groundBelow(f) {
 function drawShadow(f) {
   const p = groundBelow(f); if (!p) return; const ch = f.ch, L = LIGHT[G.stage.theme] || LIGHT.prairie, hgt = clamp((p.y - f.y) / 520, 0, 1), sc = 1 - hgt * .5;
   ctx.fillStyle = 'rgba(0,0,0,' + (.3 * (1 - hgt * .7)) + ')'; ctx.beginPath(); ctx.ellipse(f.x, p.y + 2, ch.w * .6 * sc, 5 * sc, 0, 0, 7); ctx.fill();
-  if (QUAL < 1 || !f.ld || SET.game.shadows === 'off') return;
+  if (QUAL < 1 || LOWFX || !f.ld || SET.game.shadows === 'off') return;
   const shadows = L.neon ? [[L.neon[0], -.6, .26], [L.neon[1], .6, .26]] : [['#000000', L.k, L.a]];
   for (const [col, k, a] of shadows) { if (a <= 0) continue;
     ctx.save(); ctx.beginPath(); ctx.rect(p.x, p.y, p.w, 70); ctx.clip(); ctx.translate(f.x, p.y + 1); ctx.transform(1, 0, -k, -.32 * (1 - hgt * .4), 0, 0); spBlit(f.ld, 0, 0, a * (1 - hgt * .6), col); ctx.restore(); }
   ctx.globalAlpha = 1;
 }
 function drawReflection(f) {
-  const REF = { ice:.3, beach:.22, city:.28, crystal:.26 }, a0 = REF[G.stage.theme]; if (!a0 || QUAL < 1 || !f.ld || !f.grounded || !f.plat || f.plat.soft || SET.game.shadows === 'off') return;
+  const REF = { ice:.3, beach:.22, city:.28, crystal:.26 }, a0 = REF[G.stage.theme]; if (!a0 || QUAL < 1 || LOWFX || !f.ld || !f.grounded || !f.plat || f.plat.soft || SET.game.shadows === 'off') return;
   const ch = f.ch, t = performance.now() / 1000;
   for (let i = 0; i < 3; i++) { ctx.save(); ctx.beginPath(); ctx.rect(f.x - ch.w * 1.5, f.y + 1 + i * ch.h * .2, ch.w * 3, ch.h * .2); ctx.clip(); ctx.translate(f.x + (G.stage.theme === 'beach' ? Math.sin(t * 4 + i) * 2 * (i + 1) : 0), f.y + 2); ctx.scale(1, -1); spBlit(f.ld, 0, 0, a0 * (1 - i * .3)); ctx.restore(); }
   ctx.globalAlpha = 1;
@@ -115,7 +128,12 @@ function drawSprite(f, af, an, key, alpha) {
   ctx.save();
   if (SET.game.squash !== 'off' && (Math.abs(f.sqx - 1) > .004 || Math.abs(f.sqy - 1) > .004)) { ctx.translate(f.x, f.y); ctx.scale(f.sqx, f.sqy); ctx.translate(-f.x, -f.y); }
   if (f.hist && f.hist.length > 1 && SET.game.smear !== 'off') { const col = f.state === 'hurt' ? '#ffffff' : typeColorOf(ch); f.hist.forEach((hh, i) => { if (hh.x !== f.x || hh.y !== f.y) spBlit(hh.ld, hh.x, hh.y, .3 * (i + 1) / f.hist.length, col); }); }
-  if (SET.game.outline !== 'off' && !f.hidden) { const oc = tcol(f), th = Math.max(1.4, 2.1 / Math.max(.6, cam.z)), o = [[-1, 0], [1, 0], [0, -1], [0, 1], [-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]]; for (const [dx, dy] of o) spBlit(L, f.x + dx * th, f.y + dy * th, alpha * .95, oc); }
+  if (SET.game.outline !== 'off' && !f.hidden) {
+    const oc = tcol(f), th = Math.max(1.4, 2.1 / Math.max(.6, cam.z)), pe = outlOf(an, fi, row, oc, th > 3 ? 2 : 1);
+    ctx.globalAlpha = alpha * .95;
+    ctx.drawImage(pe.cv, Math.round(f.x - ax * SC - pe.pad * SC), Math.round(f.y - ay * SC - pe.pad * SC), pe.cv.width * SC, pe.cv.height * SC);
+    ctx.globalAlpha = alpha;
+  }
   spBlit(L, f.x, f.y, alpha);
   if (f.shiny && QUAL >= 1) { const ph = (tt * .6 + f.idx * .3) % 2.6; if (ph < 1) { ctx.save(); ctx.beginPath(); const x0 = f.x - ch.w + ph * ch.w * 2.4; ctx.moveTo(x0, f.y - ch.h * 1.4); ctx.lineTo(x0 + ch.w * .35, f.y - ch.h * 1.4); ctx.lineTo(x0 - ch.w * .5 + ch.w * .35, f.y + 4); ctx.lineTo(x0 - ch.w * .5, f.y + 4); ctx.closePath(); ctx.clip(); spBlit(L, f.x, f.y, .75 * alpha, '#ffffff'); ctx.restore(); } }
   if (ev) { const p = 1 - ev.t / ev.max; if (p < .95) spBlit(L, f.x, f.y, (1 - (p - .78) / .17) * .9, '#ffffff'); }
@@ -153,14 +171,22 @@ function drawOffscreen() {
 }
 
 // ---------------------------------------------------------------- ondes de choc (distorsion locale)
-function addShock(x, y, r) { if (QUAL < 1 || SET.game.shock === 'off') return; if (G.shocks.length > 3) G.shocks.shift(); G.shocks.push({ x, y, r, t:0, max:.5 }); }
+function addShock(x, y, r) { if (QUAL < 2 || LOWFX || SET.game.shock === 'off') return; if (G.shocks.length > 1) G.shocks.shift(); G.shocks.push({ x, y, r, t:0, max:.5 }); }   // qualité haute seulement, 2 ondes maximum
 function drawShocks() {
   if (!G.shocks.length) return; const cv = ctx.canvas, dpr = cv.width / W;
   for (let i = G.shocks.length - 1; i >= 0; i--) {
     const s = G.shocks[i]; s.t += fdt; if (s.t >= s.max) { G.shocks.splice(i, 1); continue; }
     const k = s.t / s.max, R = (30 + s.r * k) * cam.z, sx = W / 2 + (s.x - cam.x) * cam.z, sy = H / 2 + (s.y - cam.y) * cam.z, amp = 1 - k, wd = 28 * cam.z;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.arc(sx * dpr, sy * dpr, (R + wd) * dpr, 0, 7); ctx.arc(sx * dpr, sy * dpr, Math.max(1, (R - wd) * dpr), 0, 7, true); ctx.clip('evenodd');
-    const sc = 1 + .05 * amp; ctx.drawImage(cv, sx * dpr * (1 - sc), sy * dpr * (1 - sc), cv.width * sc, cv.height * sc); ctx.restore();
+    // ne recopier que la zone de l'anneau (au lieu du canevas entier)
+    const sc = 1 + .05 * amp;
+    const bx0 = sx * dpr - (R + wd) * dpr, by0 = sy * dpr - (R + wd) * dpr, bx1 = sx * dpr + (R + wd) * dpr, by1 = sy * dpr + (R + wd) * dpr;
+    const x0 = Math.max(0, Math.floor(bx0)), y0 = Math.max(0, Math.floor(by0)), x1 = Math.min(cv.width, Math.ceil(bx1)), y1 = Math.min(cv.height, Math.ceil(by1));
+    if (x1 > x0 && y1 > y0) {
+      const cx = sx * dpr, cy = sy * dpr;
+      ctx.drawImage(cv, x0, y0, x1 - x0, y1 - y0, cx * (1 - sc) + x0 * sc, cy * (1 - sc) + y0 * sc, (x1 - x0) * sc, (y1 - y0) * sc);
+    }
+    ctx.restore();
     ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,' + (.4 * amp) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, R, 0, 7); ctx.stroke(); ctx.restore();
   }
 }
@@ -169,7 +195,7 @@ function drawShocks() {
 const TOD_THEMES = ['prairie', 'sky', 'beach', 'desert', 'bridge', 'forest'];
 const mixRGB = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 function drawTimeOfDay(def) {
-  if (SET.game.tod === 'off' || QUAL < 1 || !TOD_THEMES.includes(def.theme) || (G.scene !== 'fight' && G.scene !== 'over')) return;
+  if (SET.game.tod === 'off' || QUAL < 1 || LOWFX || !TOD_THEMES.includes(def.theme) || (G.scene !== 'fight' && G.scene !== 'over')) return;
   const m = (G.time || 0) / 60; let col, a;
   if (m < 1) return; else if (m < 2) { col = [255, 190, 120]; a = .16 * (m - 1); } else if (m < 3.5) { const k = (m - 2) / 1.5; col = mixRGB([255, 170, 110], [150, 100, 190], k); a = .16 + .12 * k; } else { const k = clamp((m - 3.5) / 1.5, 0, 1); col = mixRGB([150, 100, 190], [50, 64, 140], k); a = .28 + .1 * k; }
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(' + col.join(',') + ',' + Math.min(1, a * 2.2) + ')'; ctx.fillRect(0, 0, W, H); ctx.restore();
@@ -198,6 +224,18 @@ function drawPlatFx(def, t) {
     ctx.restore();
   }
   const w = G.wob; if (w) { w.t += fdt; if (w.t > 1.1) G.wob = null; else { const p = w.p, dec = Math.exp(-w.t * 4); ctx.save(); ctx.strokeStyle = 'rgba(255,225,170,' + (.5 * dec) + ')'; ctx.lineWidth = 3; ctx.beginPath(); for (let x = p.x; x <= p.x + p.w; x += 8) { const yy = p.y + 1 + w.a * dec * Math.sin(Math.abs(x - w.x) * .045 - w.t * 28); x === p.x ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); } ctx.stroke(); ctx.restore(); } }
+}
+
+// ---------------------------------------------------------------- préchauffage des caches pendant le compte à rebours (évite les à-coups)
+let prewarmI = 0;
+function prewarmFight() {
+  if (QUAL < 1 || !G.fighters.length || !G.stage) return;
+  const f = G.fighters[prewarmI % G.fighters.length]; prewarmI++;
+  if (!f || !f.sp || f.hidden || f.state === 'dead') return;
+  const an = pickAnim(f.sp, ['Idle', 'Pose', 'Hop', 'Walk', 'Hurt', 'Pain']); if (!an) return;
+  const row = f.face > 0 ? 2 : 6, n = Math.min(an.durs.length, 16);
+  const oc = tcol(f), th = Math.max(1.4, 2.1 / Math.max(.6, cam.z)), pad = th > 3 ? 2 : 1;
+  for (let fi = 0; fi < n; fi++) { silOf(an, fi, row, oc); outlOf(an, fi, row, oc, pad); }
 }
 
 // ---------------------------------------------------------------- ultimes plein écran

@@ -2,11 +2,11 @@
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 canvas.width = W; canvas.height = H;
-let fdt = 0, rScale = 1, fpsAvg = 60;
+let fdt = 0, rScale = 1, fpsAvg = 60, rAlpha = 1, interpList = null;
 function setRenderScale(s) {                         // résolution interne réduite sur les appareils lents (moins de pixels à remplir)
   if (s === rScale) return; rScale = s; canvas.width = Math.round(W * s); canvas.height = Math.round(H * s);
 }
-function applyQuality(q) { QUAL = q; setRenderScale(q === 0 ? .75 : 1); }
+function applyQuality(q) { QUAL = q; LOWFX = false; setRenderScale(q === 0 ? .75 : 1); }
 function fit() {
   const s = Math.min(innerWidth / W, innerHeight / H);
   canvas.style.width = Math.floor(W * s) + 'px'; canvas.style.height = Math.floor(H * s) + 'px';
@@ -226,7 +226,31 @@ function drawHints() {
   ctx.restore();
 }
 
+// ---------------------------------------------------------------- INTERPOLATION DE RENDU (entre deux pas de simulation, pour les écrans 60/120/144 Hz)
+function interpBegin(a) {
+  interpList = null;
+  if (a >= .999 || rAlpha >= .999) return;
+  const L = interpList = [], put = o => {
+    const px = o._px, py = o._py; if (px === undefined) return;
+    const dx = o.x - px, dy = o.y - py; if (dx * dx + dy * dy > 160 * 160) return;      // garde-fou : téléportation ou réapparition
+    L.push(o, o.x, o.y); o.x = px + dx * a; o.y = py + dy * a;
+  };
+  for (const f of G.fighters) { if (f.state === 'dead' || f.state === 'spawn' || f.state === 'ledge' || f._ps !== f.state) continue; put(f); }
+  for (const p of G.projs) put(p);
+  for (const it of G.items) put(it);
+  if (G.ball) put(G.ball);
+}
+function interpEnd() {
+  if (!interpList) return;
+  for (let i = 0; i < interpList.length; i += 3) { const o = interpList[i]; o.x = interpList[i + 1]; o.y = interpList[i + 2]; }
+  interpList = null;
+}
 function drawFight(t) {
+  interpBegin(rAlpha);
+  try { drawFightCore(t); } finally { interpEnd(); }
+}
+function drawFightCore(t) {
+  if (G.cd > 0 && G.scene === 'fight' && G.stage) prewarmFight();
   updateCamera(fdt);
   const def = G.stage;
   drawBackground(def, t); drawCrowd(def, t); victoryBack(t);

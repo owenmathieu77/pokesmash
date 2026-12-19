@@ -16,8 +16,9 @@ function menuInit() {
   const pool = Object.keys(TAL_SIG_ID).filter(id => CHAR_BY_ID[id] !== undefined).sort(() => Math.random() - .5).slice(0, QUAL ? 7 : 4);
   MENU.parade = pool.map((id, i) => { const ci = CHAR_BY_ID[id]; void loadSprites(CHARS[ci], false); return { ci, x:Math.random() * 1.2 - .1, dir:Math.random() < .5 ? 1 : -1, v:.035 + Math.random() * .03, ph:Math.random() * 3, lane:i % 3 }; });
 }
-function drawBrawlBg(t) {
+function drawBrawlBg(t, dt) {
   menuInit();
+  const md = dt === undefined ? fdt : dt;
   const w = W, h = H;
   const g = ctx.createLinearGradient(0, 0, w * .3, h); g.addColorStop(0, '#0c1646'); g.addColorStop(.55, '#1c3a9a'); g.addColorStop(1, '#0a1238');
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
@@ -38,7 +39,7 @@ function drawBrawlBg(t) {
   for (let k = 0; k < 6; k++) { const yy = fy + Math.pow((k + (t * .4) % 1) / 6, 1.7) * (h - fy); ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(w, yy); ctx.stroke(); }
   // particules : étoiles, anneaux, éclats
   for (const p of MENU.parts) {
-    p.y -= p.v * fdt * 2; if (p.y < -.05) { p.y = 1.05; p.x = Math.random(); }
+    p.y -= p.v * md * 2; if (p.y < -.05) { p.y = 1.05; p.x = Math.random(); }
     const x = (p.x + Math.sin(t * .6 + p.ph) * .02) * w, y = p.y * h, a = .25 + .35 * Math.sin(t * 2 + p.ph) ** 2;
     ctx.globalAlpha = a; ctx.fillStyle = '#cfe0ff'; ctx.strokeStyle = '#9fc4ff';
     if (p.k === 0) { ctx.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 2 * p.s : 6 * p.s, an = i * Math.PI / 4 + t * .5; ctx.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r); } ctx.closePath(); ctx.fill(); }
@@ -50,7 +51,7 @@ function drawBrawlBg(t) {
   const sc = clamp(h / 190, 2.2, 4.4), base = h * .93;
   const lst = MENU.parade.slice().sort((a, b) => a.lane - b.lane);
   for (const m of lst) {
-    m.x += m.dir * m.v * fdt; if (m.x > 1.1) m.dir = -1; else if (m.x < -.1) m.dir = 1;
+    m.x += m.dir * m.v * md; if (m.x > 1.1) m.dir = -1; else if (m.x < -.1) m.dir = 1;
     const sp = spriteObj[CHARS[m.ci].id], an = sp && pickAnim(sp, ['Walk', 'Hop', 'Idle']); const y = base - m.lane * h * .028, x = m.x * w;
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y, 20 * sc / 2.6, 5, 0, 0, 7); ctx.fill();
     if (!an) continue;
