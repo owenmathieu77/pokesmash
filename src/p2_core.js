@@ -1030,7 +1030,14 @@ function getInput(f) {
   if (f.kind === 'cpu') return aiInput(f, DT);
   return f.netIn;
 }
+function snapPrev() {                                // mémorise les positions avant chaque pas de simulation (interpolation de rendu)
+  for (const f of G.fighters) { f._px = f.x; f._py = f.y; f._ps = f.state; }
+  for (const p of G.projs) { p._px = p.x; p._py = p.y; }
+  for (const it of G.items) { it._px = it.x; it._py = it.y; }
+  if (G.ball) { G.ball._px = G.ball.x; G.ball._py = G.ball.y; }
+}
 function stepGame() {
+  snapPrev();
   if (G.cd > 0) { G.cd -= DT; if (G.cd <= 0) G.go = .7; return; }
   if (G.hitstop > 0) { G.hitstop -= DT; return; }
   G.time += DT;

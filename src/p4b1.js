@@ -1,6 +1,7 @@
 // ================================================================ DÉCORS V3 : couches en cache, lumière, particules, 12 ambiances
 const rr = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 let QUAL = 2;                                       // 0 basse · 1 moyenne · 2 haute (réglée automatiquement selon les performances)
+let LOWFX = false;                                  // gouverneur : passe 1 = on coupe d'abord les effets coûteux (ondes, reflets, ombres projetées, jour/nuit) sans baisser la résolution
 const SW = 1280;                                    // largeur des bandes de décor mises en cache (répétées en boucle)
 const stripCache = {};
 function strip(key, h, fn) {                        // dessine une fois, réutilise ensuite (très économique)
@@ -27,7 +28,28 @@ function cloud(x, y, s, a, tint) {
   ctx.fillStyle = `rgba(${tint || '255,255,255'},${a})`;
   for (const [dx, dy, r] of [[0, 0, 1], [.9, .15, .75], [-.9, .2, .7], [.35, -.35, .8], [-.4, -.25, .65]]) { ctx.beginPath(); ctx.ellipse(x + dx * s, y + dy * s, s * r * 1.2, s * r * .75, 0, 0, Math.PI * 2); ctx.fill(); }
 }
+const GLOWC = new Map(), RX_RGBA = /^((?:rgba?|hsla?)\([^()]*?)\s*,\s*([\d.]+)\)$/;   // halos pré-rendus (texture 128 px) au lieu d'un dégradé créé à chaque appel
 function glow(x, y, r, c0, c1) {
+  const m = RX_RGBA.exec(c0);
+  let base = c0, a = 1;
+  if (m) {                                   // rgba(r,g,b,a) / hsla(h,s%,l%,a) : on sort la couleur pleine et l'alpha séparément
+    const parts = m[1].slice(m[1].indexOf('(') + 1).split(',');
+    base = (/^rgba/.test(m[1]) ? 'rgb(' + parts.join(',') + ')' : 'hsl(' + parts.join(',') + ')'); a = +m[2];
+  }
+  if (!c1 || /,\s*0\)$/.test(c1)) {        // halo qui s'éteint en périphérie : texture réutilisable
+    const key = base + '|' + (c1 || '');
+    let t = GLOWC.get(key);
+    if (!t && GLOWC.size < 72) {
+      t = document.createElement('canvas'); t.width = t.height = 128; const g = t.getContext('2d');
+      const gr = g.createRadialGradient(64, 64, 1, 64, 64, 64); gr.addColorStop(0, base); gr.addColorStop(1, c1 || 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128); GLOWC.set(key, t);
+    }
+    if (t) {
+      const ga = ctx.globalAlpha, sm = ctx.imageSmoothingEnabled;
+      ctx.globalAlpha = ga * a; ctx.imageSmoothingEnabled = true; ctx.drawImage(t, x - r, y - r, r * 2, r * 2); ctx.imageSmoothingEnabled = sm; ctx.globalAlpha = ga;
+      return;
+    }
+  }
   const g = ctx.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, c0); g.addColorStop(1, c1 || 'rgba(0,0,0,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
 }

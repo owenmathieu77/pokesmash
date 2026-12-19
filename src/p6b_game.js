@@ -69,22 +69,27 @@ function qualityStep(raw) {                           // qualité automatique : 
   qCool -= Math.min(raw, .1);
   if (qCool > 0) return;
   slowT = fpsAvg < 40 ? slowT + Math.min(raw, .1) : 0;
-  if (slowT > 1.5 && QUAL > 0) { applyQuality(QUAL - 1); slowT = 0; qCool = 4; fpsAvg = 60; }
+  if (slowT > 1.5 && QUAL > 0) {
+    // première baisse : on coupe les effets coûteux sans toucher à la résolution
+    if (QUAL >= 2 && !LOWFX) { LOWFX = true; slowT = 0; qCool = 4; fpsAvg = 60; return; }
+    applyQuality(QUAL - 1); slowT = 0; qCool = 4; fpsAvg = 60;
+  }
 }
+let menuDrawT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000; fdt = Math.min(.05, raw); last = now; tAbs += fdt; statTick(fdt); musicTick(); if (G.scene === 'fight') repRecord(fdt);
-  if (raw > 0 && raw < .5) fpsAvg += (1 / raw - fpsAvg) * .05;
+  if (raw > 0 && raw < .5 && G.scene !== 'menu') fpsAvg += (1 / raw - fpsAvg) * .05;
   qualityStep(raw);
   ctx.setTransform(rScale, 0, 0, rScale, 0, 0);
   pollPads(); updateTouchVisibility(); uiPadTick(fdt);
   let consume = true;
   if (G.scene === 'menu') {
-    drawBrawlBg(tAbs);
+    if (now - menuDrawT >= 32) { const mdt = Math.min(.1, (now - menuDrawT) / 1000); menuDrawT = now; drawBrawlBg(tAbs, mdt); }   // menu limité à ~30 images/s
   } else if (G.scene === 'loading') {
     drawBackground(null, tAbs);
   } else if (G.scene === 'replay') {
-    repUpdate(fdt); drawFight(tAbs);
+    rAlpha = 1; repUpdate(fdt); drawFight(tAbs);
   } else {
     if (G.scene === 'fight' && !G.paused) {
       if (G.net === 'guest') {
@@ -98,18 +103,21 @@ function frame(now) {
       } else {
         acc += fdt * timeScale(); consume = false;
         for (let i = 0; i < 4; i++) G.localIn[i] = readInput([i]);
-        while (acc >= DT) {
-          stepGame(); acc -= DT; consume = true;
+        let steps = 0;
+        while (acc >= DT && steps < 6) {
+          stepGame(); acc -= DT; consume = true; steps++;
           for (const i of G.localIn) clearEdges(i);
           if (G.net === 'host' && ++G.stepN % (NET.conns.length >= 4 ? 3 : 2) === 0) sendSnap();
           if (G.scene !== 'fight') break;
         }
+        if (acc > DT * 4) acc = DT * 4;                    // plafond : évite une spirale de rattrapage après un gros ralentissement
       }
     } else if (G.paused) consume = true;
+    rAlpha = (G.scene === 'fight' && !G.paused && G.net !== 'guest') ? Math.max(0, Math.min(1, acc / DT)) : 1;
     drawFight(tAbs);
   }
   if (consume) for (const k in pressed) delete pressed[k];
 }
 requestAnimationFrame(frame);
 showTitle();
-window.__pb = { G, SET, HS, getS: () => S, SEA, addXp, weeklyCheck, showSeason, trainTick, talentKey, TAL_ACT, archCmd, archIdOf, typeMult, bossTick, trainInit, RULES, spawnWave, FAVS, favSet, favDel, NEWDEX_SKIPPED, CHARS, CHAR_BY_ID, talentsOf, applyHit, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };
+window.__pb = { G, SET, HS, getS: () => S, SEA, addXp, weeklyCheck, showSeason, trainTick, talentKey, TAL_ACT, archCmd, archIdOf, typeMult, bossTick, trainInit, RULES, spawnWave, FAVS, favSet, favDel, NEWDEX_SKIPPED, CHARS, CHAR_BY_ID, talentsOf, applyHit, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, lowfx: () => LOWFX, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };
