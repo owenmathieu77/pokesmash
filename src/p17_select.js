@@ -42,7 +42,7 @@ function handAct(k, act) {
     const inp = el.closest && el.closest('input[type=search]'); if (inp) inp.focus();
   } else if (act === 'B') {
     if (H.hold >= 0) { H.hold = -1; return; }
-    const s = S.slots[k]; if (s && s.char >= 0 && editable(k)) { S.active = k; s.char = -1; s.shiny = false; s.lock = false; if (S.mode === 'host') lobbySend(); if (S.mode === 'guest') NET.send({ t:'pick', c:-1, s:false, l:false }); showSelect(); return; }
+    const s = S.slots[k]; if (s && s.char >= 0 && editable(k)) { S.active = k; s.char = -1; s.shiny = false; s.lock = false; if (S.mode === 'host') lobbySend(); if (S.mode === 'guest') guestSendPick(); showSelect(); return; }
     if (k === 0 || k === S.you) { const b = document.querySelector('.sel-foot .btn'); if (b) b.click(); }
   } else if (act === 'Y') slotToggle(H.hold >= 0 ? H.hold : k, 'shiny');
   else if (act === 'X') slotToggle(H.hold >= 0 ? H.hold : k, 'lock');
@@ -55,6 +55,8 @@ function handAct(k, act) {
 function handsBefore(mode) { const g = document.querySelector('.sel-grid'); HS.scroll = (!mode && g) ? g.scrollTop : 0; }
 function handsAttach() {
   const sel = document.querySelector('.sel'); if (!sel || !S) return;
+  if (S.mode === 'guest' && S.you >= 0) S.active = S.you;                  // l'invité reste actif sur sa propre place
+  if (!hActive(HS.mouseHand)) { const n = S.slots.findIndex((s, i) => hActive(i)); if (n >= 0) HS.mouseHand = n; }   // souris/clavier/toucher sur une main valide (place de l'invité en ligne)
   const g = sel.querySelector('.sel-grid'); if (g) g.scrollTop = HS.scroll;
   const layer = h('div', { class:'hand-layer' }); sel.appendChild(layer);
   const gr = g ? g.getBoundingClientRect() : { left:200, top:300, width:600, height:300 };

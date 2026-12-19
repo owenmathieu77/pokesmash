@@ -106,19 +106,29 @@ function guestLost() {
   netClose(); G.scene = 'menu';
   show(false, h('div', { class:'title sm' }, 'Connexion perdue'), h('div', { class:'sub' }, 'L\'hôte a quitté le salon.'), btn('← Menu', showMenu));
 }
+function guestSendPick() {                                                  // invité : envoie son choix à l'hôte et le mémorise en attendant confirmation
+  if (!S || S.mode !== 'guest' || S.you < 0 || !S.slots[S.you]) return;
+  const sl = S.slots[S.you];
+  if (!NET.conn || !NET.conn.open) { if (typeof toast === 'function') toast('Connexion perdue : choix non envoyé'); return; }
+  NET.send({ t:'pick', c:sl.char < 0 ? -1 : refOf(sl.char), s:!!sl.shiny, l:!!sl.lock });
+  S.pend = { char:sl.char, shiny:!!sl.shiny, lock:!!sl.lock };
+}
 function guestOnData(m) {
   if (m.t === 'full') { netFail(m.busy ? 'Une partie est déjà en cours dans ce salon : réessayez à la fin du combat.' : 'Ce salon est complet (8 joueurs maximum).'); return; }
   if (m.t === 'lobby') {
     if (!S || S.mode !== 'guest') S = newSelect('guest');
-    const mine = S.slots[m.you], keep = mine && mine.kind === 'human' && mine.char >= 0 ? { char:mine.char, shiny:mine.shiny } : null;
+    const pend = S.pend || null;                                            // choix local encore non confirmé par l'hôte
     S.you = m.you; S.stage = m.stage; S.stocks = m.stocks; S.active = m.you; S.teams = !!m.tms; S.ff = !!m.ff; S.horde = !!m.hz; S.diff = m.df || 'normal';
+    let hostCh = -1, hostSh = false;
     S.slots = m.sl.map((o, i) => {
       const ch = (typeof o.c === 'number' && o.c < 0) ? -1 : idxOf(o.c);
-      if (i === m.you) return { kind:'human', char:keep ? keep.char : ch, shiny:keep ? keep.shiny : !!o.s, lvl:5, team:o.tm || 0 };
+      if (i === m.you) { hostCh = ch; hostSh = !!o.s; return { kind:'human', char:pend ? pend.char : ch, shiny:pend ? !!pend.shiny : !!o.s, lock:pend ? !!pend.lock : false, lvl:5, team:o.tm || 0 }; }
       return { kind:o.k, char:ch, shiny:!!o.s, lvl:o.l, team:o.tm || 0 };
     });
-    if (S.slots[m.you].char < 0) { S.slots[m.you].char = CHAR_BY_ID['0025']; NET.send({ t:'pick', c:S.slots[m.you].char, s:false }); }
-    else if (!keep) NET.send({ t:'pick', c:refOf(S.slots[m.you].char), s:!!S.slots[m.you].shiny });
+    const my = S.slots[m.you];
+    if (!my) { /* place inconnue */ }
+    else if (my.char < 0) { my.char = CHAR_BY_ID['0025']; S.pend = null; guestSendPick(); }   // choix par défaut : envoyé à l'hôte
+    else if (pend) { if (hostCh === pend.char && hostSh === !!pend.shiny) S.pend = null; else guestSendPick(); }  // l'hôte n'a pas reçu le choix : on le renvoie
     if (G.scene === 'menu') showSelect();
   } else if (m.t === 'start') guestStart(m);
   else if (m.t === 's') applySnap(m);
