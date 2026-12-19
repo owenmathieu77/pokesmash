@@ -171,7 +171,7 @@ function showFusion(back) {
     h('div', { class:'row' }, btn('← Retour', leave),
       btn('Créer et jouer avec lui', () => {
         const name = (nameIn.value || genName()).trim().slice(0, 14) || 'Chimère', idx = makeCustom(CHARS[sel.h].id, CHARS[sel.b].id, CHARS[sel.t].id, name);
-        if (S && editable(S.active)) { S.slots[S.active].char = idx; S.slots[S.active].shiny = false; if (S.mode === 'guest') NET.send({ t:'pick', c:refOf(idx), s:false }); if (S.mode === 'host') lobbySend(); }
+        if (S && editable(S.active)) { S.slots[S.active].char = idx; S.slots[S.active].shiny = false; if (S.mode === 'guest') guestSendPick(); if (S.mode === 'host') lobbySend(); }
         stat('fusions'); void loadSprites(CHARS[idx], false); leave();
       }, 'big go')));
   function showFusionKeep() { const k = { ...sel }; showFusion(back); Object.assign(sel, k); }
@@ -288,7 +288,7 @@ function showSelect(mode) {
 function pickChar(i, shiny, lock) {
   if (!editable(S.active)) return;
   S.slots[S.active].char = i; S.slots[S.active].shiny = !!shiny; S.slots[S.active].lock = !!lock; void loadSprites(CHARS[i], !!shiny);
-  if (S.mode === 'guest') NET.send({ t:'pick', c:refOf(i), s:!!shiny, l:!!lock });
+  if (S.mode === 'guest') guestSendPick();
   if (S.mode === 'host') lobbySend();
   showSelect();
 }
