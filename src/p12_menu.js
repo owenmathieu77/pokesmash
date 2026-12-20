@@ -118,6 +118,8 @@ function menuSolo() { bmView('Solo', [
   { icon:'🧟', title:'SURVIE', sub:'Vagues infinies · boss', color:'#c2362a', desc:'Résistez à des vagues d\'ennemis de plus en plus forts, un boss toutes les 10 vagues. Seul ou à deux.', fn:() => bmGo(() => showSelect('horde')) },
   { icon:'🥇', title:'TOURNOI', sub:'4, 8 ou 16 participants', color:'#d79a1a', desc:'Un tableau à élimination directe contre des combattants CPU.', fn:() => bmGo(() => showSelect('tour')) },
   { icon:'🎓', title:'ENTRAÎNEMENT', sub:'Leçons guidées · hitboxes', color:'#22b36a', desc:'Un coach vous apprend les bases : déplacements, combos, boucliers, talents. Avec hitboxes, données de frames et cible réglable.', fn:() => bmGo(() => showSelect('train')) },
+  { icon:'🎖️', title:'CLASSIC', sub:'6 combats · boss final', color:'#c2362a', desc:'Le mode Classic de Smash : enchaînez 6 combats puis un boss final, avec des objets.', fn:() => bmGo(() => showSelect('classic')) },
+  { icon:'🎪', title:'ÉVÉNEMENTS', sub:'Géants · smash immédiat · mêlée', color:'#c24ab8', desc:'Des combats à règles loufoques : duel de géants, smash immédiat, sans bouclier, vitesse folle, mêlée royale.', fn:() => bmGo(() => showEvents()) },
   { icon:'📅', title:'DÉFI DU JOUR', sub:'Règle spéciale · classement', color:'#2b9be6', desc:'Un défi différent chaque jour avec une règle spéciale et un classement local.', fn:() => bmGo(() => showDaily()) },
   BM_BACK(showMenu)]); }
 function menuGroup() { bmView('Groupe', [

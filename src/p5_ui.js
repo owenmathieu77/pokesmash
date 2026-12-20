@@ -199,7 +199,7 @@ let S = null;
 function newSelect(mode) {
   const base = { rule:'normal', mode, stage:-1, stocks:SET.game.stocks, active:0, diff:'normal', q:'', teams:false, ff:false };
   const PK = CHAR_BY_ID['0025'];
-  if (mode === 'arcade') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }];
+  if (mode === 'arcade' || mode === 'classic') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }];
   else if (mode === 'versus') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:SET.game.cpu, char:CHAR_BY_ID['0006'], shiny:false, team:1 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0448'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0094'], shiny:false, team:1 }];
   else if (mode === 'train') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:3, char:CHAR_BY_ID['0143'], shiny:false, team:1 }, { kind:'off', char:PK, shiny:false, team:0 }, { kind:'off', char:PK, shiny:false, team:0 }];
   else if (mode === 'horde') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'off', char:CHAR_BY_ID['0448'], shiny:false, team:0 }];
@@ -215,7 +215,7 @@ function showSelect(mode) {
   handsBefore(mode);
   if (mode) { S = newSelect(mode); G.scene = 'menu'; }
   const m = S.mode;
-  const titles = { train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
+  const titles = { classic:'Classic — choisissez votre combattant', train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
   const roster = h('div', { class:'grid' });
   const norm = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const fillGrid = () => {
@@ -252,7 +252,7 @@ function showSelect(mode) {
   const favBtn = h('button', { class:'btn small' + (S.favOnly ? ' go' : ''), onclick() { S.favOnly = !S.favOnly; this.classList.toggle('go', S.favOnly); fillGrid(); } }, '★ Favoris seulement');
 
   const cards = S.slots.map((s, i) => {
-    if ((m === 'arcade' && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
+    if (((m === 'arcade' || m === 'classic') && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
     const ch = s.char >= 0 ? CHARS[s.char] : null;
     const online = m === 'host' || m === 'guest';
     const label = s.kind === 'off' ? (online ? 'Libre' : 'Désactivé') : s.kind === 'remote' ? (i === 0 ? 'Hôte' : 'Joueur en ligne') : s.kind === 'cpu' ? 'CPU' : (m === 'guest' ? 'Vous' : (m === 'host' ? 'Vous (hôte)' : 'Humain'));
@@ -274,7 +274,7 @@ function showSelect(mode) {
   if (m === 'guest') stageSel.setAttribute('disabled', 'disabled');
   const stockSel = h('select', { onchange() { S.stocks = parseInt(this.value, 10); if (S.mode === 'host') lobbySend(); } },
     ...[1, 2, 3, 4, 5].map(n => h('option', Object.assign({ value:n }, S.stocks === n ? { selected:'selected' } : {}), 'Vies : ' + n)));
-  if (m === 'guest' || m === 'arcade') stockSel.setAttribute('disabled', 'disabled');
+  if (m === 'guest' || m === 'arcade' || m === 'classic') stockSel.setAttribute('disabled', 'disabled');
   const diffSel = (m === 'arcade' || m === 'horde' || (m === 'host' && S.horde)) ? h('select', { onchange() { S.diff = this.value; if (m === 'host') lobbySend(); } },
     ...[['easy', 'Facile'], ['normal', 'Normal'], ['hard', 'Difficile']].map(([v, n]) => h('option', Object.assign({ value:v }, S.diff === v ? { selected:'selected' } : {}), 'Difficulté : ' + n))) : null;
 
@@ -333,6 +333,7 @@ function startFromSelect() {
     if (parts.length < 1) return; tourStart(parts, S.tsize, S.stage, S.stocks, false); return;
   }
   if (m === 'arcade') { startArcade(S.slots[0].char >= 0 ? S.slots[0].char : rc(), S.diff, S.slots[0].shiny); return; }
+  if (m === 'classic') { startClassic(S.slots[0].char >= 0 ? S.slots[0].char : BEST_CHAR(), S.slots[0].shiny); return; }
   if (m === 'versus') {
     const fs = [];
     S.slots.forEach((s, i) => { if (s.kind !== 'off') fs.push({ char:s.char >= 0 ? s.char : rc(), shiny:!!s.shiny, noEvo:!!s.lock, kind:s.kind, lvl:s.lvl, slot:i, team:s.team || 0 }); });
@@ -380,6 +381,7 @@ function onMatchEnd() {
     NET.broadcast({ t:'end', w:G.winner, wt:G.winTeam, sx:msPack() });
     endOverlay(winnerTitle(w), 'Vous êtes l\'hôte.', btn('Revanche', () => launchMatch(cfg), 'big'), btn('Retour au salon', () => { NET.broadcast({ t:'lobbyback' }); lobbySend(); showSelect(); }), btn('Quitter', showMenu));
   } else if (cfg.mode === 'arcade') arcadeEnd(G.winner === 0);
+  else if (cfg.mode === 'classic') classicEnd(G.winner === 0);
 }
 
 // ---------------------------------------------------------------- ARCADE

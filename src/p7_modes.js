@@ -1,9 +1,9 @@
 // ================================================================ STATISTIQUES, SUCCÈS ET PROFIL
 const STATS_KEY = 'pokesmash.stats';
 function loadStats() {
-  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, used:{}, achv:{} };
+  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, techs:0, parries:0, classic:0, used:{}, byChar:{}, achv:{} };
   try { Object.assign(d, JSON.parse(localStorage.getItem(STATS_KEY) || '{}')); } catch (e) { /* stockage indisponible */ }
-  d.used = d.used || {}; d.achv = d.achv || {}; return d;
+  d.used = d.used || {}; d.achv = d.achv || {}; d.byChar = d.byChar || {}; return d;
 }
 let STATS = loadStats(), statAcc = 0;
 function saveStats() { try { localStorage.setItem(STATS_KEY, JSON.stringify(STATS)); } catch (e) { /* ignoré */ } accDirty(); }
@@ -31,6 +31,9 @@ const ACHV = [
   { id:'train', icon:'🎓', name:'Élève appliqué', desc:'Terminer l\'entraînement guidé', test:s => (s.train || 0) >= 1 },
   { id:'m10', icon:'🎮', name:'Habitué', desc:'Jouer 10 combats', test:s => s.matches >= 10 },
   { id:'h1', icon:'⏱️', name:'Une heure de jeu', desc:'Cumuler 1 h de combat', test:s => s.playMs >= 3600000 },
+  { id:'classic', icon:'🎖️', name:'Mode Classic', desc:'Terminer les 6 combats du mode Classic', test:s => (s.classic || 0) >= 1 },
+  { id:'tech10', icon:'💫', name:'Rattrapage', desc:'Faire 10 techs au sol', test:s => (s.techs || 0) >= 10 },
+  { id:'parry10', icon:'✨', name:'Parade parfaite', desc:'Réussir 10 parades parfaites', test:s => (s.parries || 0) >= 10 },
 ];
 function toast(msg, label, fn) {
   let el = document.getElementById('toast'); if (!el) { el = h('div', { id:'toast' }); document.body.appendChild(el); }
@@ -45,14 +48,16 @@ function stat(k, n) { STATS[k] = (STATS[k] || 0) + (n === undefined ? 1 : n); se
 const localHuman = f => !!f && f.kind === 'human' && G.net !== 'guest';
 function statKo(v) {
   if (localHuman(v)) STATS.deaths++;
-  const k = G.fighters[v.lastHit]; if (k && k !== v && localHuman(k)) stat('kos');
+  const k = G.fighters[v.lastHit]; if (k && k !== v && localHuman(k)) { stat('kos'); charStat(k.ch.id).k++; }
 }
 const statUlt = f => { if (localHuman(f)) stat('ults'); };
 const statEvo = f => { if (localHuman(f)) stat('evos'); };
 const statLedge = f => { if (localHuman(f)) stat('ledges'); };
 const statBall = f => { if (localHuman(f)) stat('balls'); };
+const statTech = (f, k) => { if (localHuman(f)) stat(k || 'techs'); };
+const charStat = id => STATS.byChar[id] = STATS.byChar[id] || { m:0, w:0, k:0 };
 function statMatchStart(cfg) {
-  for (const f of G.fighters) if (localHuman(f) && !f.hidden) STATS.used[f.ch.id] = (STATS.used[f.ch.id] || 0) + 1;
+  for (const f of G.fighters) if (localHuman(f) && !f.hidden) { STATS.used[f.ch.id] = (STATS.used[f.ch.id] || 0) + 1; charStat(f.ch.id).m++; }
   if (cfg.mode === 'host') stat('online'); else checkAchv();
   saveStats();
 }
@@ -61,6 +66,7 @@ function statMatchEnd() {
   const w = G.fighters[G.winner];
   const won = G.teamMode && G.winTeam >= 0 ? G.fighters.some(f => localHuman(f) && f.team === G.winTeam) : localHuman(w);
   if (won) { stat('wins'); if (w && w.shiny && localHuman(w)) stat('shinyWins'); if (G.teamMode) stat('team'); }
+  if (won) for (const f of G.fighters) if (localHuman(f) && !f.hidden && (!G.teamMode ? f === w : (G.winTeam >= 0 && f.team === G.winTeam))) charStat(f.ch.id).w++;
   saveStats();
 }
 function statTick(dt) {
@@ -75,7 +81,10 @@ function showProfile() {
     h('div', { class:'panel' }, h('div', { class:'stats' },
       card('Combats', STATS.matches), card('Victoires', STATS.wins + (STATS.matches ? ' (' + Math.round(100 * STATS.wins / STATS.matches) + ' %)' : '')), card('K.O. infligés', STATS.kos), card('Vies perdues', STATS.deaths),
       card('Ultimes', STATS.ults), card('Évolutions', STATS.evos), card('Temps de jeu', fmt(STATS.playMs)), card('Record Survie', 'vague ' + STATS.hordeBest),
-      card('Arcades terminées', STATS.arcade), card('Tournois gagnés', STATS.tour), card('Défis du jour', STATS.daily), card('Pokémon utilisés', Object.keys(STATS.used).length)),
+      card('Arcades terminées', STATS.arcade), card('Tournois gagnés', STATS.tour), card('Défis du jour', STATS.daily), card('Pokémon utilisés', Object.keys(STATS.used).length),
+      card('Techs au sol', STATS.techs || 0), card('Parades parfaites', STATS.parries || 0), card('Classic terminés', STATS.classic || 0)),
+      h('div', { class:'sub' }, '📊 Statistiques par Pokémon (vos combats)'),
+      h('div', { class:'panel txt' }, ...Object.entries(STATS.byChar).filter(([id]) => CHAR_BY_ID[id] !== undefined).sort((a, b) => b[1].m - a[1].m).slice(0, 8).map(([id, b]) => h('div', null, h('b', null, CHARS[CHAR_BY_ID[id]].name), ' — ' + b.m + ' combat' + (b.m > 1 ? 's' : '') + ' · ' + (b.m ? Math.round(100 * b.w / b.m) : 0) + ' % de victoires · ' + b.k + ' K.O.')), Object.keys(STATS.byChar).length ? null : h('div', { class:'hint' }, 'Jouez un combat pour remplir ce tableau.')),
       fch ? h('div', { class:'favrow' }, portraitEl(fch, false, 'sp'), h('div', null, h('b', null, 'Pokémon favori : ' + fch.name), h('div', { class:'hint' }, fav[1] + ' combats'))) : null),
     h('div', { class:'sub' }, '🏆 Succès : ' + unlocked + ' / ' + ACHV.length),
     h('div', { class:'achgrid' }, ACHV.map(a => h('div', { class:'ach' + (STATS.achv[a.id] ? ' on' : '') }, h('div', { class:'ai' }, STATS.achv[a.id] ? a.icon : '🔒'), h('div', null, h('b', null, a.name), h('div', { class:'hint' }, a.desc))))),
@@ -315,3 +324,55 @@ function showBracketRO(d) {
   show(false, h('div', { class:'title sm' }, champ ? '🏆 ' + champ.name + ' remporte le tournoi !' : 'Tournoi à ' + d.size), bracketView(d.rounds, d.cur, champ, getP), h('div', { class:'sub' }, 'L\'hôte lance le prochain match…'), btn('Quitter', showMenu, 'small'));
 }
 
+
+// ================================================================ ÉVÉNEMENTS (combats à règles spéciales)
+const EVENTS = [
+  { id:'geants', icon:'🍄', name:'Duel de géants', desc:'Les deux combattants sont géants · 1 vie chacun.', cfg() { return { stocks:1, fighters:[{ kind:'human', slot:0, giant:1e9, stocks:1 }, { kind:'cpu', slot:1, lvl:6, giant:1e9, stocks:1 }] }; } },
+  { id:'objets', icon:'🎁', name:'Pluie d\'objets', desc:'Objets très fréquents · 2 vies.', cfg() { return { stocks:2, itemsOverride:'frequent', fighters:[{ kind:'human', slot:0, stocks:2 }, { kind:'cpu', slot:1, lvl:5, stocks:2 }] }; } },
+  { id:'smash', icon:'💥', name:'Smash immédiat', desc:'Jauge Smash pleine dès le départ · 2 vies.', cfg() { return { stocks:2, fighters:[{ kind:'human', slot:0, stocks:2, smash:100 }, { kind:'cpu', slot:1, lvl:6, stocks:2, smash:100 }] }; } },
+  { id:'sansbouclier', icon:'🚫', name:'Sans bouclier', desc:'Personne ne peut se protéger · 3 vies.', cfg() { return { stocks:3, fighters:[{ kind:'human', slot:0, stocks:3, noShield:true }, { kind:'cpu', slot:1, lvl:5, stocks:3, noShield:true }] }; } },
+  { id:'vitesse', icon:'⚡', name:'Vitesse folle', desc:'Tout le monde court 45 % plus vite · 2 vies.', cfg() { return { stocks:2, fighters:[{ kind:'human', slot:0, stocks:2, spdM:1.45 }, { kind:'cpu', slot:1, lvl:6, stocks:2, spdM:1.45 }] }; } },
+  { id:'melee', icon:'👑', name:'Mêlée royale', desc:'Vous contre 3 CPU · 2 vies.', cfg() { return { stocks:2, fighters:[{ kind:'human', slot:0, stocks:2 }, { kind:'cpu', slot:1, lvl:4, stocks:2, team:1 }, { kind:'cpu', slot:2, lvl:4, stocks:2, team:2 }, { kind:'cpu', slot:3, lvl:4, stocks:2, team:3 }] }; } },
+];
+function startEvent(ev) {
+  const c = ev.cfg(), chars = c.fighters.map(() => randomForm());
+  const cfg = { mode:'versus', stage:-1, stocks:c.stocks, itemsOverride:c.itemsOverride || null,
+    fighters:c.fighters.map((f, i) => Object.assign({ char:chars[i], shiny:Math.random() < .05 }, f)) };
+  launchMatch(cfg);
+}
+function showEvents() {
+  show(false, h('div', { class:'title sm' }, '🎪 Événements'),
+    h('div', { class:'hint' }, 'Des combats à règles spéciales, avec des Pokémon tirés au hasard.'),
+    h('div', { class:'routes' }, EVENTS.map(ev => h('button', { class:'route', onclick() { sfx('ui'); startEvent(ev); } }, h('div', { class:'ri' }, ev.icon), h('b', null, ev.name), h('div', { class:'hint' }, ev.desc)))),
+    h('div', { class:'row' }, btn('← Menu', showMenu, 'big')));
+}
+
+// ================================================================ MODE CLASSIC (6 combats puis un boss)
+const BEST_CHAR = () => { const e = Object.entries(STATS.used).sort((a, b) => b[1] - a[1])[0]; return e && CHAR_BY_ID[e[0]] !== undefined ? CHAR_BY_ID[e[0]] : CHAR_BY_ID['0025']; };
+function startClassic(ci, shiny) {
+  G.classic = { n:1, total:6, ci, cs:!!shiny, opp:null, os:false, lvl:3, stage:0, items:'normal' };
+  classicIntro();
+}
+function classicIntro() {
+  const K = G.classic, boss = K.n >= K.total;
+  K.opp = boss ? CHAR_BY_ID[BOSSES[Math.floor(Math.random() * BOSSES.length)]] : randomForm();
+  while (K.opp === K.ci) K.opp = randomForm();
+  K.os = Math.random() < .05; K.lvl = clampN(1 + K.n + (boss ? 1 : 0), 1, 9); K.stage = Math.floor(Math.random() * STAGES.length);
+  K.items = boss ? 'rare' : K.n % 2 ? 'normal' : 'frequent';
+  const oc = CHARS[K.opp];
+  show(false, h('div', { class:'title sm' }, boss ? '🎖️ Classic — COMBAT FINAL' : '🎖️ Classic — Combat ' + K.n + ' / ' + K.total),
+    h('div', { class:'versus' }, h('div', null, portraitEl(CHARS[K.ci], K.cs, 'sp'), h('div', null, CHARS[K.ci].name + (K.cs ? ' ✨' : ''))), h('div', { class:'vs' }, 'VS'),
+      h('div', null, portraitEl(oc, K.os, 'sp'), h('div', null, oc.name + (K.os ? ' ✨' : '') + ' (CPU ' + K.lvl + ')'))),
+    h('div', { class:'hint' }, 'Décor : ' + STAGES[K.stage].name + ' · Objets : ' + ({ off:'aucun', rare:'rares', normal:'normaux', frequent:'fréquents' }[K.items]) + ' · 2 vies (le boss en a 3)'),
+    h('div', { class:'row' }, btn('← Abandonner', showMenu), btn('Combattre !', () => {
+      launchMatch({ mode:'classic', stage:K.stage, stocks:2, itemsOverride:K.items || null,
+        fighters:[{ char:K.ci, shiny:K.cs, kind:'human', slot:0, stocks:2 }, { char:K.opp, shiny:K.os, kind:'cpu', lvl:K.lvl, slot:1, stocks:boss ? 3 : 2, big:boss }] });
+    }, 'big go')));
+}
+function classicEnd(won) {
+  const K = G.classic;
+  if (won) {
+    if (K.n >= K.total) { stat('classic'); endOverlay('🎖️ Mode Classic terminé !', 'Vous avez remporté les ' + K.total + ' combats avec ' + CHARS[K.ci].name + ' !', btn('Rejouer', () => startClassic(K.ci, K.cs), 'big'), btn('Menu principal', showMenu)); }
+    else endOverlay('Victoire !', 'Combat ' + K.n + ' / ' + K.total + ' remporté', btn('Continuer', () => { K.n++; classicIntro(); }, 'big go'), btn('Abandonner', showMenu));
+  } else endOverlay('Défaite…', 'Vous vous arrêtez au combat ' + K.n + ' / ' + K.total, btn('Réessayer ce combat', classicIntro, 'big'), btn('Menu principal', showMenu));
+}

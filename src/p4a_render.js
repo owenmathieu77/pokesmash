@@ -122,7 +122,13 @@ function drawFighter(f) {
   if (f.charge > 0 && f.state === 'attack') {
     const bw = 46, bx = f.x - bw / 2, by = f.y - ch.h - 36;
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 9); ctx.fillStyle = `hsl(${55 - 55 * f.charge},100%,55%)`; ctx.fillRect(bx, by, bw * f.charge, 5);
-    if (f.charge >= .99) { ctx.fillStyle = '#fff'; ctx.font = 'bold 10px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('MAX', f.x, by - 4); }
+    if (f.charge >= .99) {
+      const tt = performance.now() / 1000;
+      if (QUAL) glow(f.x + f.face * 12, f.y - ch.h * .55, 26, 'rgba(255,215,90,.55)');
+      ctx.fillStyle = '#ffe45a'; ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'center';
+      for (let i = 0; i < 3; i++) { const a2 = tt * 7 + i * 2.1; ctx.fillText('✦', f.x + Math.cos(a2) * 16, by - 8 + Math.sin(a2) * 6); }
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px system-ui,sans-serif'; ctx.fillText('MAX', f.x, by - 4);
+    }
   }
   if (f.state === 'stun' && f.frozen > 0) { ctx.fillStyle = 'rgba(150,230,255,.55)'; ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(f.x - ch.w * .62, f.y - ch.h * 1.05, ch.w * 1.24, ch.h * 1.1, 8); ctx.fill(); ctx.stroke(); }
   if (gs !== 1) ctx.restore();
@@ -136,6 +142,16 @@ function drawFighter(f) {
     const rr = ch.h * .62 * (.55 + .5 * clamp(f.shield / 100, 0, 1));
     ctx.fillStyle = tcol(f) + '55'; ctx.strokeStyle = tcol(f);
     ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, cy, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // jauge de bouclier : anneau autour du combattant
+    const sg = clamp(f.shield / 100, 0, 1);
+    ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x, cy, ch.h * .78, -Math.PI * .5, Math.PI * 1.5); ctx.stroke();
+    ctx.strokeStyle = sg > .5 ? '#9fd8ff' : sg > .25 ? '#ffe45a' : '#ff7a6a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(f.x, cy, ch.h * .78, -Math.PI * .5, -Math.PI * .5 + Math.PI * 2 * sg); ctx.stroke(); ctx.lineCap = 'butt';
+  } else if (f.shield < 99.5 && f.state !== 'dead' && f.state !== 'spawn') {
+    // petite barre de bouclier sous les pieds quand il s'use
+    const bw = 30, bx = f.x - bw / 2, by = f.y + 5, sg = clamp(f.shield / 100, 0, 1);
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
+    ctx.fillStyle = sg > .5 ? '#9fd8ff' : sg > .25 ? '#ffe45a' : '#ff7a6a'; ctx.fillRect(bx, by, bw * sg, 3);
   }
   if (f.state === 'attack' && f.move && f.move.hs !== undefined && f.mt >= f.move.hs && f.mt <= f.move.he) {
     const b = f.move.box, bx = f.face > 0 ? f.x + b.x : f.x - b.x - b.w;
