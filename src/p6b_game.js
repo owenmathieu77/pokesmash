@@ -75,10 +75,13 @@ function qualityStep(raw) {                           // qualité automatique : 
     applyQuality(QUAL - 1); slowT = 0; qCool = 4; fpsAvg = 60;
   }
 }
-let menuDrawT = 0;
+let menuDrawT = 0, lastPaint = 0, refInt = 16.7;
 function frame(now) {
   requestAnimationFrame(frame);
-  const raw = (now - last) / 1000; fdt = Math.min(.05, raw); last = now; tAbs += fdt; statTick(fdt); musicTick(); if (G.scene === 'fight') repRecord(fdt);
+  const raw = (now - last) / 1000; fdt = Math.min(.05, raw); last = now; tAbs += fdt;
+  // plafond de rendu : sur les écrans 120/144/240 Hz on dessine ~60 images/s (la simulation reste à 60 pas/s) : moins de batterie, moins de chauffe, même fluidité
+  if (raw > 0 && raw < .5) refInt += (raw * 1000 - refInt) * .05;
+  let paint = true; if (raw > 0 && raw < .5 && refInt < 10 && now - lastPaint < 11.5) paint = false; if (paint) lastPaint = now; statTick(fdt); musicTick(); if (G.scene === 'fight') repRecord(fdt);
   if (raw > 0 && raw < .5 && G.scene !== 'menu') fpsAvg += (1 / raw - fpsAvg) * .05;
   qualityStep(raw);
   ctx.setTransform(rScale, 0, 0, rScale, 0, 0);
@@ -87,9 +90,9 @@ function frame(now) {
   if (G.scene === 'menu') {
     if (now - menuDrawT >= 32) { const mdt = Math.min(.1, (now - menuDrawT) / 1000); menuDrawT = now; drawBrawlBg(tAbs, mdt); }   // menu limité à ~30 images/s
   } else if (G.scene === 'loading') {
-    drawBackground(null, tAbs);
+    if (paint) drawBackground(null, tAbs);
   } else if (G.scene === 'replay') {
-    rAlpha = 1; repUpdate(fdt); drawFight(tAbs);
+    rAlpha = 1; repUpdate(fdt); if (paint) drawFight(tAbs);
   } else {
     if (G.scene === 'fight' && !G.paused) {
       if (G.net === 'guest') {
@@ -114,10 +117,10 @@ function frame(now) {
       }
     } else if (G.paused) consume = true;
     rAlpha = (G.scene === 'fight' && !G.paused && G.net !== 'guest') ? Math.max(0, Math.min(1, acc / DT)) : 1;
-    drawFight(tAbs);
+    if (paint) drawFight(tAbs);
   }
   if (consume) for (const k in pressed) delete pressed[k];
 }
 requestAnimationFrame(frame);
 showTitle();
-window.__pb = { G, SET, HS, getS: () => S, SEA, addXp, weeklyCheck, showSeason, trainTick, talentKey, TAL_ACT, archCmd, archIdOf, typeMult, bossTick, trainInit, RULES, spawnWave, FAVS, favSet, favDel, NEWDEX_SKIPPED, CHARS, CHAR_BY_ID, talentsOf, applyHit, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, lowfx: () => LOWFX, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };
+window.__pb = { G, SET, HS, getS: () => S, MEGA_OF, MEGAS_OF_FAM, CANON_FORMS, SPECIAL_FORMS, megaEvolve, tryMega, NEW_STAGES, SEA, addXp, weeklyCheck, showSeason, trainTick, talentKey, TAL_ACT, archCmd, archIdOf, typeMult, bossTick, trainInit, RULES, spawnWave, FAVS, favSet, favDel, NEWDEX_SKIPPED, CHARS, CHAR_BY_ID, talentsOf, applyHit, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, lowfx: () => LOWFX, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };

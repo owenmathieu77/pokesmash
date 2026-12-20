@@ -93,7 +93,7 @@ function projTrail(p) {
 // ---------------------------------------------------------------- 3. éclairage dynamique (additif)
 function drawLights() {
   if (QUAL < 1) return;
-  const rg = (x, y, r, col, a) => { const [R, Gc, B] = hexRgb(col), g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(' + R + ',' + Gc + ',' + B + ',' + a + ')'); g.addColorStop(1, 'rgba(' + R + ',' + Gc + ',' + B + ',0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+  const rg = (x, y, r, col, a) => { const [R, Gc, B] = hexRgb(col); glow(x, y, r, 'rgba(' + R + ',' + Gc + ',' + B + ',' + a + ')', 'rgba(' + R + ',' + Gc + ',' + B + ',0)'); };
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (let i = G.lights.length - 1; i >= 0; i--) { const l = G.lights[i]; l.life -= fdt; if (l.life <= 0) { G.lights.splice(i, 1); continue; } rg(l.x, l.y, l.r, l.color, l.k * l.life / l.max); }
   for (const p of G.projs) rg(p.x, p.y, 70, p.owner && p.owner.ch ? typeColorOf(p.owner.ch) : '#ffffff', .4);
@@ -203,6 +203,7 @@ function drawWeather(def, t) {
     case 'space': ctx.strokeStyle = 'rgba(200,220,255,.8)'; ctx.lineWidth = 1.6; for (let i = 0; i < 2; i++) { const ph = ((t + i * 3.1) % 5) / 5; if (ph < .25) { const k = ph / .25, x = w * (.2 + .5 * i) + k * w * .4, y = h * (.1 + .2 * i) + k * h * .3; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 70, y - 28); ctx.stroke(); ctx.globalAlpha = 1; } } break;
     case 'bridge': ctx.globalCompositeOperation = 'lighter'; for (const p of L) { p.y = wrap1(p.y - p.v * .12 * fdt); const a = .25 + .5 * Math.max(0, Math.sin(t * 1.4 + p.ph)); ctx.fillStyle = 'rgba(255,190,90,' + a * .7 + ')'; ctx.beginPath(); ctx.arc(p.x * w + Math.sin(t * .4 + p.ph) * 20, p.y * h, 2 * p.s, 0, 7); ctx.fill(); } ctx.globalCompositeOperation = 'source-over'; break;
   }
+  if (typeof EXTRA_WEATHER !== 'undefined' && EXTRA_WEATHER[th]) EXTRA_WEATHER[th](t, L);
   ctx.restore();
 }
 const FG_COL = { prairie:'rgba(24,60,24,.92)', forest:'rgba(6,24,14,.94)', volcano:'rgba(18,6,4,.94)', ice:'rgba(190,230,255,.9)', city:'rgba(8,4,20,.95)', beach:'rgba(10,30,20,.9)', crystal:'rgba(70,40,150,.9)', desert:'rgba(70,32,12,.92)', haunted:'rgba(6,4,12,.95)', bridge:'rgba(12,6,10,.9)' };
@@ -229,9 +230,9 @@ function drawForeground(def, t) {
   ctx.restore();
 }
 function drawCrowd(def, t) {
-  if (QUAL < 1 || !['city', 'beach', 'prairie'].includes(def.theme)) return;
+  if (QUAL < 1 || !['city', 'beach', 'prairie', 'stade'].includes(def.theme)) return;
   const w = W, h = H, step = 26, off = -cam.x * .55 * cam.z, span = w + step * 2, n = Math.ceil(span / step) + 1, hype = G.koCam && G.koCam.t > 0 ? 1 : 0;
-  const pal = def.theme === 'city' ? ['#14102a', '#1c1438'] : def.theme === 'beach' ? ['#e8905a', '#4a90e2', '#ffd93b', '#e85a8a'] : ['#c85a5a', '#5a8ac8', '#e8d85a', '#6ab86a'];
+  const pal = def.theme === 'city' ? ['#14102a', '#1c1438'] : def.theme === 'beach' ? ['#e8905a', '#4a90e2', '#ffd93b', '#e85a8a'] : def.theme === 'stade' ? ['#e84a4a', '#4a8ae8', '#ffd93b', '#f0f0f8', '#3a4a8a'] : ['#c85a5a', '#5a8ac8', '#e8d85a', '#6ab86a'];
   ctx.save();
   for (let i = 0; i < n; i++) {
     const x = (((i * step + off) % span) + span) % span - step, bob = Math.abs(Math.sin(t * (2 + rr(i) * 1.5) + i)) * (hype ? 16 : 5), y = h * .9 - bob - rr(i + 11) * 10;

@@ -24,7 +24,7 @@ function showMenuLegacy() {
   show(false,
     h('div', { class:'title' }, 'PokeSmash'),
     h('div', { class:'accline' }, ACC.token && ACC.user ? '☁️ Connecté : ' + ACC.user + (ACC.ok ? ' — progression synchronisée' : ' — synchronisation en attente') : 'Non connecté — progression enregistrée sur cet appareil'),
-    h('div', { class:'sub' }, 'Fan game non officiel de combat de plateforme · 68 familles (164 formes) · 12 grands décors · 18 objets · atelier de fusion'),
+    h('div', { class:'sub' }, 'Fan game non officiel de combat de plateforme · ' + FAMILIES.length + ' familles (' + BASE_COUNT + ' formes) · ' + megaCount() + ' méga-évolutions · ' + STAGES.length + ' décors · atelier de fusion'),
     h('div', { class:'col menucol' },
       btn('🏆 Arcade — parcours, boutique, 8 combats', () => showSelect('arcade'), 'big'),
       btn('🧟 Survie solo / à deux (local)', () => showSelect('horde'), 'big'),
@@ -49,7 +49,8 @@ function showHelp() {
     h('div', { class:'panel txt' },
       h('p', null, h('b', null, 'Touches = positions physiques : '), 'sur AZERTY, appuyez sur ZQSD à la place de WASD.'),
       h('p', null, h('b', null, 'Choix du Pokémon : '), 'cliquez un Pokémon pour choisir son évolution (ex. Axoloto → Maraiste, les 8 évolutions d\'Évoli…) et l\'activer en chromatique ✨. 🎲 = hasard. Les touches se reprogramment dans ⚙️ Paramètres.'),
-      h('p', null, h('b', null, 'Atelier de fusion 🧬 : '), 'choisissez la tête d\'un Pokémon, le corps d\'un autre et la queue d\'un troisième : il est créé le temps de la session et placé en premier dans le menu. Tête = spécial neutre, corps = taille/poids/remontée, queue = spéciaux côté/bas et vitesse.'),
+      h('p', null, h('b', null, 'Atelier de fusion 🧬 : '), 'choisissez la tête d\'un Pokémon, le corps d\'un autre et la queue d\'un troisième : il est créé le temps de la session et placé en premier dans le menu. Tête = spécial neutre, corps = taille/poids/remontée, queue = spéciaux côté/bas et vitesse. Les fusions légendaires (Kyurem Blanc/Noir, Necrozma Crinière du Soleil/Ailes de la Lune, Calyrex…) sont déjà prêtes dans la grille, marquées 🧬.'),
+      h('p', null, h('b', null, 'Méga-évolutions ⚡ : '), 'de nombreux Pokémon ont une ou deux méga-évolutions (clic droit sur leur case ou bouton ▾, puis colonne ⚡). Elles changent le type, la puissance, le poids et la vitesse. En combat, si le stade n\'est pas verrouillé, le Pokémon méga-évolue tout seul dès que sa jauge Smash atteint 100 % : il garde son ultime prêt et redevient normal après un K.O.'),
       h('p', null, h('b', null, 'Objets : '), '🍒 baie · 💊 potion · 💪 force · 👟 vitesse · ⭐ étoile · 🛡 barrière · 💖 vie · 🍄 géant · 🌿 régénération · 🚀 sauts bonus · ⚡ éclair · ☄️ météores · 💣 bombe, 🔴 Poké Ball, 🧊 glaçon, 🍌 banane (à lancer avec attaque) · ⚔️ épée et 🔨 marteau (attaque = coup d\'arme).'),
       h('p', null, h('b', null, 'Attaque ultime ⭐ : '), 'la barre Smash se remplit quand vous infligez ou subissez des dégâts, et la Boule Smash flotte dans les airs : cassez-la en plusieurs coups. Quand vous brillez, un spécial neutre déclenche votre ultime, lié au type du Pokémon (Feu : tourbillon de flammes, Eau : raz-de-marée, Plante : jungle, Électrik : foudre, Dragon : colère draconique, Spectre : cauchemar…).'),
       h('p', null, h('b', null, 'Joueur 1 : '), 'A/D déplacer · W saut (double saut) · S bas · F attaque · G spécial · H bouclier · T grab.'),
@@ -72,7 +73,7 @@ function showHelp() {
 
 // ---------------------------------------------------------------- PORTRAITS, FORMES, ÉVOLUTIONS
 function portraitEl(ch, shiny, cls) {
-  const id = ch.custom ? ch.custom.head : ch.id;
+  const id = ch.custom ? ch.custom.head : (ch.mega ? ch.baseId : ch.id);
   const img = h('img', { class:cls || '', alt:'', loading:'lazy', decoding:'async', src:BASE + 'portrait/' + id + (shiny ? '/0000/0001' : '') + '/Normal.png' });
   img.onerror = function () {
     if (shiny && !this.__fb) { this.__fb = true; this.style.filter = 'hue-rotate(' + shinyHue(ch) + 'deg) saturate(1.2)'; this.src = BASE + 'portrait/' + id + '/Normal.png'; }
@@ -85,7 +86,8 @@ const SB_L = { dash:'Charge', slash:'Grand coup', pounce:'Bond', spin:'Toupie', 
 const UB_L = { rocket:'Fusée', teleport:'Téléportation', spin:'Tourbillon', flap:'Battement d\'ailes', burst:'Explosion', glide:'Plané', warp:'Warp' };
 const DB_L = { counter:'Contre', mine:'Mine', boost:'Boost', slam:'Onde de choc', reflect:'Réflexion', heal:'Soin', quake:'Séisme' };
 function kitText(ch) { const t = ch.types; return 'Spécial : ' + NB_L[t.nb] + ' · Côté : ' + SB_L[t.sb] + ' · Haut : ' + UB_L[t.ub] + ' · Bas : ' + DB_L[t.db]; }
-function randomForm() {                              // une famille au hasard, plutôt une forme évoluée
+function randomForm() {                              // une famille au hasard, plutôt une forme évoluée (parfois une méga ou une fusion légendaire)
+  if (typeof SPECIAL_FORMS === 'function' && Math.random() < .08) { const L = SPECIAL_FORMS(); if (L.length) return CHARS[L[Math.floor(Math.random() * L.length)]]; }
   const fam = FAMILIES[Math.floor(Math.random() * FAMILIES.length)], last = fam[fam.length - 1], st = Math.random() < .7 ? last : fam[Math.floor(Math.random() * fam.length)];
   return CHAR_BY_ID[st[Math.floor(Math.random() * st.length)]];
 }
@@ -104,8 +106,8 @@ const refOf = i => CHARS[i] && CHARS[i].isCustom ? CUSTOMS.find(c => c.idx === i
 const idxOf = r => (r && typeof r === 'object') ? makeCustom(r.h, r.b, r.t, r.n) : r;
 
 function evoMenu(baseIdx) {
-  const stages = familyChars(baseIdx), slot = S.slots[S.active];
-  let cur = [].concat(...stages).includes(slot.char) ? slot.char : baseIdx, shiny = !!slot.shiny, lock = !!slot.lock && [].concat(...stages).includes(slot.char);
+  const stages = familyChars(baseIdx), slot = S.slots[S.active], famIdx = FAM_OF[CHARS[baseIdx].id], megas = MEGAS_OF_FAM[famIdx] || [];
+  let cur = ([].concat(...stages).includes(slot.char) || megas.includes(slot.char)) ? slot.char : baseIdx, shiny = !!slot.shiny, lock = !!slot.lock && [].concat(...stages).includes(slot.char);
   const modal = h('div', { class:'modal' });
   const render = () => {
     modal.innerHTML = '';
@@ -116,11 +118,17 @@ function evoMenu(baseIdx) {
       st.forEach(i => { const c = CHARS[i]; col.appendChild(h('button', { class:'evo' + (i === cur ? ' sel' : ''), onclick() { cur = i; render(); } }, portraitEl(c, shiny, 'evoimg'), h('span', null, c.name))); });
       chain.appendChild(col);
     });
+    if (megas.length) {
+      chain.appendChild(h('div', { class:'arrow' }, '⚡'));
+      const mcol = h('div', { class:'stage' });
+      megas.forEach(i => { const c = CHARS[i]; mcol.appendChild(h('button', { class:'evo mega' + (i === cur ? ' sel' : ''), onclick() { cur = i; render(); } }, portraitEl(c, shiny, 'evoimg'), h('span', null, c.name))); });
+      chain.appendChild(mcol);
+    }
     modal.appendChild(h('div', { class:'mbox' }, h('div', { class:'title sm' }, 'Choisir la forme'), chain,
       h('div', { class:'evoinfo' }, h('b', null, ch.name + (shiny ? ' ✨' : '')), h('div', null, 'Taille ' + ch.size + ' · poids ' + ch.weight + ' · vitesse ' + Math.round(ch.speed) + ' · style ' + ch.style), h('div', null, kitText(ch)), talentBlock(ch)),
       h('div', { class:'row' }, btn(shiny ? '✨ Chromatique : OUI' : '✨ Chromatique : non', () => { shiny = !shiny; render(); }, shiny ? 'go' : ''),
         btn(lock ? '🔒 Stade verrouillé : OUI' : '🔓 Verrouiller ce stade : non', () => { lock = !lock; render(); }, lock ? 'go' : '')),
-      h('div', { class:'hint' }, 'Verrouiller : ce Pokémon garde cette forme, sans évolution en combat.'),
+      h('div', { class:'hint' }, 'Verrouiller : ce Pokémon garde cette forme, sans évolution ni méga-évolution en combat. ⚡ Les mégas brillent sur le terrain ; en combat, un Pokémon qui en possède une méga-évolue quand sa jauge Smash est pleine.'),
       h('div', { class:'row' }, btn(favFind(ch.id) ? '★ Mettre à jour le favori' : '☆ Ajouter aux favoris', () => { favSet(ch.id, shiny, lock); render(); }, favFind(ch.id) ? 'go' : ''),
         favFind(ch.id) ? btn('Retirer', () => { favDel(ch.id); render(); }, 'small') : null),
       h('div', { class:'row' }, btn('Annuler', () => modal.remove()), btn('Valider', () => { modal.remove(); pickChar(cur, shiny, lock); }, 'go big'))));
@@ -132,7 +140,7 @@ function evoMenu(baseIdx) {
 let fuTimer = null;
 function showFusion(back) {
   if (fuTimer) { clearInterval(fuTimer); fuTimer = null; }
-  const forms = CHARS.map((c, i) => i).filter(i => !CHARS[i].custom).sort((a, b) => CHARS[a].name.localeCompare(CHARS[b].name, 'fr'));
+  const forms = CHARS.map((c, i) => i).filter(i => !CHARS[i].custom && !CHARS[i].mega).sort((a, b) => CHARS[a].name.localeCompare(CHARS[b].name, 'fr'));
   const sel = { h:CHAR_BY_ID['0025'], b:CHAR_BY_ID['0006'], t:CHAR_BY_ID['0094'] };
   const prev = h('canvas', { width:'260', height:'240', class:'fuprev' }), pctx = prev.getContext('2d');
   const nameIn = h('input', { type:'text', class:'search', maxlength:'14', placeholder:'Nom du Pokémon' }); let touched = false;
@@ -211,6 +219,12 @@ function showSelect(mode) {
       const ch = CHARS[i], ow = S.slots.map((sl, si) => (sl.kind !== 'off' && sl.char === i) ? si : -1).filter(x => x >= 0);
       if (q && !norm(ch.name).includes(q)) continue;
       roster.appendChild(tagCell(h('button', { class:'cell cust', title:'Pokémon créé : ' + ch.name, style:cellStyle(ow), onclick:() => pickChar(i, false) }, portraitEl(ch, false), h('span', null, '🧬 ' + ch.name)), -1, i));
+    }
+    for (const i of (typeof CANON_FORMS !== 'undefined' ? CANON_FORMS : [])) {     // fusions légendaires (Kyurem, Necrozma, Calyrex…)
+      const ch = CHARS[i], ow = S.slots.map((sl, si) => (sl.kind !== 'off' && sl.char === i) ? si : -1).filter(x => x >= 0);
+      if (q && !norm(ch.name).includes(q)) continue;
+      if (S.tf && ultTypeOf(ch) !== S.tf) continue;
+      roster.appendChild(tagCell(h('button', { class:'cell cust canon', title:'Fusion légendaire : ' + ch.name, style:cellStyle(ow), onclick:(e) => cellClick(e, i, -1), oncontextmenu:e => e.preventDefault() }, portraitEl(ch, ow.length && S.slots[ow[0]].shiny), h('span', null, '🧬 ' + ch.name)), -1, i));
     }
     BASE_FORMS.forEach((i, fi) => {
       const ch = CHARS[i];

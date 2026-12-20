@@ -39,18 +39,20 @@ function drawHudSparks() {
 // ---------------------------------------------------------------- grand visuel à la sélection
 const BV = { el:null, cv:null, cx:null, key:'', t0:0 };
 function bvAttach(sel, g) {
-  BV.el = null; if (innerWidth < 1000 || !g) return;
-  const el = h('div', { class:'bigview' }, h('canvas', { width:320, height:300 }), h('div', { class:'bv-name' }, ''), h('div', { class:'bv-types' }, ''), h('div', { class:'bv-tal' }, ''));
-  g.style.width = 'calc(100% - 340px)'; sel.appendChild(el); BV.el = el; BV.cv = el.querySelector('canvas'); BV.cx = BV.cv.getContext('2d'); BV.key = ''; bvLayout(g);
+  BV.el = null; if (!g) return;
+  const mob = innerWidth < 1000;
+  const el = h('div', { class:'bigview' + (mob ? ' mview' : '') }, h('canvas', { width: mob ? 140 : 320, height: mob ? 140 : 300 }), h('div', { class:'bv-name' }, ''), h('div', { class:'bv-types' }, ''), h('div', { class:'bv-tal' }, ''));
+  if (!mob) g.style.width = 'calc(100% - 340px)';
+  sel.appendChild(el); BV.el = el; BV.cv = el.querySelector('canvas'); BV.cx = BV.cv.getContext('2d'); BV.key = ''; BV.mob = mob; if (!mob) bvLayout(g);
 }
-function bvLayout(g) { const r = g.getBoundingClientRect(), sr = document.querySelector('.sel-search'), top = sr ? sr.getBoundingClientRect().top : r.top, el = BV.el; if (!el) return; el.style.top = top + 'px'; el.style.left = (r.right + 10) + 'px'; el.style.height = Math.max(240, innerHeight - top - 8) + 'px'; }
+function bvLayout(g) { if (BV.mob) return; const r = g.getBoundingClientRect(), sr = document.querySelector('.sel-search'), top = sr ? sr.getBoundingClientRect().top : r.top, el = BV.el; if (!el) return; el.style.top = top + 'px'; el.style.left = (r.right + 10) + 'px'; el.style.height = Math.max(240, innerHeight - top - 8) + 'px'; }
 function bvTarget() {
   const hov = document.querySelector('.sel .cell.hov:not(.rand)'); if (hov) { const ci = +hov.dataset.ci, k = S.slots.findIndex(s => s.char >= 0 && !CHARS[ci].custom && famOfCi(s.char) === famOfCi(ci)); return { ci:k >= 0 ? S.slots[k].char : ci, shiny:k >= 0 ? !!S.slots[k].shiny : false }; }
   const s = S.slots[S.active] && S.slots[S.active].char >= 0 ? S.slots[S.active] : S.slots.find(q => q.kind !== 'off' && q.char >= 0); return s ? { ci:s.char, shiny:!!s.shiny } : null;
 }
 function bvTick(now) {
   const el = BV.el; if (!el || !el.isConnected) return; const tg = bvTarget(), cx = BV.cx, w = BV.cv.width, hh = BV.cv.height, t = now / 1000;
-  const g = document.querySelector('.sel-grid'); if (g) bvLayout(g);
+  const g = document.querySelector('.sel-grid'); if (g && !BV.mob) bvLayout(g);
   const key = tg ? tg.ci + '|' + tg.shiny : '';
   if (key !== BV.key) {
     BV.key = key; BV.t0 = t; const nm = el.querySelector('.bv-name'), ty = el.querySelector('.bv-types'), tl = el.querySelector('.bv-tal');
@@ -63,7 +65,7 @@ function bvTick(now) {
   cx.clearRect(0, 0, w, hh); if (!tg) return;
   const ch = CHARS[tg.ci], col = TYPE_COL[ultTypeOf(ch)] || '#8899cc', [r, gg, b] = hexRgb(col);
   const bg = cx.createLinearGradient(0, 0, 0, hh); bg.addColorStop(0, 'rgba(' + (r * .25 | 0) + ',' + (gg * .25 | 0) + ',' + (b * .25 | 0) + ',.95)'); bg.addColorStop(1, 'rgba(' + r + ',' + gg + ',' + b + ',.55)'); cx.fillStyle = bg; cx.fillRect(0, 0, w, hh);
-  cx.save(); cx.translate(w / 2, hh * .62); cx.rotate(t * .25); for (let i = 0; i < 14; i++) { cx.rotate(Math.PI / 7); cx.fillStyle = 'rgba(255,255,255,' + (i % 2 ? .08 : .03) + ')'; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(w, -26); cx.lineTo(w, 26); cx.fill(); } cx.restore();
+  cx.save(); cx.translate(w / 2, hh * .58); cx.rotate(t * .25); for (let i = 0; i < 14; i++) { cx.rotate(Math.PI / 7); cx.fillStyle = 'rgba(255,255,255,' + (i % 2 ? .08 : .03) + ')'; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(w, -26); cx.lineTo(w, 26); cx.fill(); } cx.restore();
   for (let i = 0; i < 16; i++) { const x = rr(i) * w, y = hh - ((rr(i + 30) * hh + t * 36 * (.5 + rr(i + 5))) % hh); cx.fillStyle = 'rgba(255,255,255,' + (.15 + .25 * rr(i + 9)) + ')'; cx.fillRect(x, y, 2 + rr(i + 3) * 3, 2 + rr(i + 3) * 3); }
   const sp = spriteObj[ch.id + (tg.shiny ? '*' : '')], an = sp && pickAnim(sp, ['Idle', 'Walk', 'Hop']);
   cx.fillStyle = 'rgba(0,0,0,.35)'; cx.beginPath(); cx.ellipse(w / 2, hh * .86, 70, 11, 0, 0, 7); cx.fill();

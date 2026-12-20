@@ -196,6 +196,45 @@
   .pdst{width:100%;background:rgba(8,10,34,.75);border:2px solid var(--c);border-radius:10px;padding:4px 8px;font-size:11px;color:#cfd6ff} .pdst div{display:flex;justify-content:space-between} .pdst b{color:#ffd93b}
   .pdbase{width:100%;background:linear-gradient(180deg,var(--c),rgba(8,10,34,.9));border-radius:8px 8px 0 0;display:flex;align-items:flex-start;justify-content:center;font:900 28px 'Arial Black',Impact,system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.5)} .pdmore{width:100%;text-align:center;font-size:11px;color:#9aa3c0}
   .box:has(.podium){max-width:min(980px,96vw)}
+
+  /* ---------- confort mobile, aperçu compact et zones tactiles ---------- */
+  html,body{overscroll-behavior:none}
+  #ui{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+  .bigview.mview{display:none}
+  .cell.canon{border-color:#c24ab8;background:linear-gradient(180deg,#2a1a4a,#161038)}
+  .evo.mega{border-color:#c24ab8}
+  @media (pointer:coarse){
+    .btn{min-height:42px} .btn.small{min-height:36px;padding:6px 10px}
+    .sbtn{min-height:34px;min-width:34px;padding:5px 8px;font-size:15px}
+    .cell{min-height:46px} .favchip{min-height:38px}
+    .sel-opts select,.tsel{min-height:36px}
+  }
+  @media (max-width:640px) and (orientation:portrait){
+    #ui>.sel{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto auto;grid-template-areas:"head" "slots" "opts" "search" "grid" "prev" "foot"}
+    .bigview.mview{display:flex;grid-area:prev;position:static;width:auto;flex-direction:row;align-items:center;justify-content:center;gap:8px;background:rgba(10,14,44,.74);border:2px solid #3a4090;border-radius:12px;padding:3px 8px;pointer-events:none;height:58px;box-sizing:border-box;overflow:hidden}
+    .bigview.mview canvas{width:50px;height:50px;max-width:none;border:none;box-shadow:none;border-radius:8px;aspect-ratio:1}
+    .bigview.mview .bv-name{font-size:15px}
+    .bigview.mview .bv-tal{display:none}
+    .bigview.mview .bv-types{flex-wrap:nowrap;gap:3px}
+    .bigview.mview .chip{font-size:10px;padding:1px 6px;border-width:1px}
+    .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+    .cell img{width:100%;max-width:78px;height:auto;aspect-ratio:1}
+    .cell{padding:3px 2px;font-size:10px;min-height:46px}
+    .cell span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .sel-slots .slot{min-width:136px;flex:0 0 auto}
+    .sel-opts{gap:5px} .sel-opts select{font-size:12px;padding:6px 4px;max-width:150px;min-height:38px}
+    .search{padding:9px 12px;font-size:15px;min-height:40px}
+    .btn{min-height:42px} .btn.small{min-height:36px}
+    .sbtn{min-height:36px;min-width:36px;font-size:16px;padding:4px 8px}
+    .hhints{display:none}
+  }
+  @media (max-height:600px) and (orientation:landscape){
+    .cell{min-height:44px} .sbtn{min-height:30px;min-width:30px} .btn.small{min-height:34px}
+    .bigview.mview{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .bm-tile,.bm-ic,.bm-emblem,.bm-logo span,.ts-press{animation:none !important}
+  }
 </style>
 </head>
 <body>
