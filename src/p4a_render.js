@@ -15,12 +15,12 @@ addEventListener('resize', fit); fit();
 
 const portraitImgs = {};
 function getPortrait(ch, shiny) {
-  if (ch.art) {                                       // fusion légendaire : illustration officielle
-    const key = 'art' + ch.art; let im = portraitImgs[key];
+  if (ch.pmd) {                                       // fusion légendaire avec sprite PMD (Kyurem Blanc/Noir)
+    const key = 'pmd' + ch.pmd + (shiny ? '*' : ''); let im = portraitImgs[key];
     if (!im) {
-      im = new Image(); im.crossOrigin = 'anonymous'; im.__smooth = true;
-      im.onerror = function () { if (!this.__fb) { this.__fb = true; this.__smooth = false; this.src = BASE + 'portrait/' + (ch.custom ? ch.custom.head : ch.id) + '/Normal.png'; } };
-      im.src = artURL(ch); portraitImgs[key] = im;
+      im = new Image(); im.crossOrigin = 'anonymous';
+      im.onerror = function () { if (shiny && !this.__fb) { this.__fb = true; this.__hue = shinyHue(ch); this.src = BASE + 'portrait/' + ch.pmd + '/Normal.png'; } };
+      im.src = BASE + 'portrait/' + ch.pmd + (shiny ? '/0001' : '') + '/Normal.png'; portraitImgs[key] = im;
     }
     return im.complete && im.naturalWidth > 0 ? im : null;
   }
@@ -34,9 +34,8 @@ function getPortrait(ch, shiny) {
   return im.complete && im.naturalWidth > 0 ? im : null;
 }
 function drawPortrait(im, x, y, s) {
-  ctx.imageSmoothingEnabled = !!im.__smooth;
-  if (im.__hue && ctx.filter !== undefined) { ctx.filter = 'hue-rotate(' + im.__hue + 'deg) saturate(1.2)'; ctx.drawImage(im, x, y, s, s); ctx.filter = 'none'; } else ctx.drawImage(im, x, y, s, s);
   ctx.imageSmoothingEnabled = false;
+  if (im.__hue && ctx.filter !== undefined) { ctx.filter = 'hue-rotate(' + im.__hue + 'deg) saturate(1.2)'; ctx.drawImage(im, x, y, s, s); ctx.filter = 'none'; } else ctx.drawImage(im, x, y, s, s);
 }
 function pickAnim(sp, names) { if (!sp) return null; for (const n of names) if (sp.anims[n]) return sp.anims[n]; return null; }
 function animFor(f) {

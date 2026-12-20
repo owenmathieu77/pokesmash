@@ -70,7 +70,7 @@ function bvTick(now) {
   const sp = spriteOf(ch, tg.shiny), an = sp && pickAnim(sp, ['Idle', 'Walk', 'Hop']);
   cx.fillStyle = 'rgba(0,0,0,.35)'; cx.beginPath(); cx.ellipse(w / 2, hh * .86, 70, 11, 0, 0, 7); cx.fill();
   if (an) { const n = an.durs.length, total = an.durs.reduce((a2, b2) => a2 + b2, 0) / 60 || 1; let tt = ((t) % total) * 60, acc = 0, fi = 0; for (let i = 0; i < n; i++) { acc += an.durs[i]; if (tt < acc) { fi = i; break; } }
-    const sc = Math.min(w * .62 / an.fw, hh * .66 / an.fh), pop = Math.min(1, (t - BV.t0) / .35), e = 1 - Math.pow(1 - pop, 3), bob = Math.sin(t * 2.2) * 3; cx.imageSmoothingEnabled = !!an.smooth;
+    const sc = Math.min(w * .62 / an.fw, hh * .66 / an.fh), pop = Math.min(1, (t - BV.t0) / .35), e = 1 - Math.pow(1 - pop, 3), bob = Math.sin(t * 2.2) * 3; cx.imageSmoothingEnabled = false;
     cx.save(); cx.translate(w / 2, hh * .86 + bob); cx.scale(.6 + .4 * e, .6 + .4 * e); cx.globalAlpha = e; const dw = an.fw * sc, dh = an.fh * sc;
     const sil = silOf(an, fi, 2, '#ffffff'); for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) cx.drawImage(sil, -dw / 2 + dx, -dh + dh * .08 + dy, dw, dh); cx.drawImage(an.img, fi * an.fw, 2 * an.fh, an.fw, an.fh, -dw / 2, -dh + dh * .08, dw, dh); cx.restore();
     if (tg.shiny) for (let i = 0; i < 5; i++) { const a2 = t * 2 + i * 1.3; cx.fillStyle = 'rgba(255,255,255,' + (.5 + .5 * Math.sin(t * 6 + i)) + ')'; cx.fillRect(w / 2 + Math.cos(a2) * 80, hh * .5 + Math.sin(a2 * 1.3) * 70, 4, 4); } }
@@ -107,6 +107,6 @@ function podiumLoop(now) {
   const cvs = document.querySelectorAll('canvas.pdcv'); if (!cvs.length) return; const t = now / 1000;
   cvs.forEach(cv => { const f = G.fighters[+cv.dataset.ci]; if (!f) return; const c = cv.getContext('2d'), w = cv.width; c.clearRect(0, 0, w, w); const rank = +cv.dataset.rank, names = rank === 0 ? ['Pose', 'Hop', 'Idle'] : rank >= 2 ? ['Pain', 'Hurt', 'Idle'] : ['Idle', 'Walk'];
     const sp = spriteOf(f.ch, f.shiny) || f.sp, an = sp && pickAnim(sp, names); if (!an) return; const n = an.durs.length, total = an.durs.reduce((a, b) => a + b, 0) / 60 || 1; let tt = (t % total) * 60, acc = 0, fi = 0; for (let i = 0; i < n; i++) { acc += an.durs[i]; if (tt < acc) { fi = i; break; } }
-    const sc = Math.min(w * .9 / an.fw, w * .9 / an.fh), dw = an.fw * sc, dh = an.fh * sc, jump = rank === 0 ? Math.abs(Math.sin(t * 4 + 1)) * 10 : 0; c.imageSmoothingEnabled = !an.smooth; c.drawImage(an.img, fi * an.fw, 2 * an.fh, an.fw, an.fh, w / 2 - dw / 2, w - dh - 2 - jump, dw, dh); });
+    const sc = Math.min(w * .9 / an.fw, w * .9 / an.fh), dw = an.fw * sc, dh = an.fh * sc, jump = rank === 0 ? Math.abs(Math.sin(t * 4 + 1)) * 10 : 0; c.imageSmoothingEnabled = false; c.drawImage(an.img, fi * an.fw, 2 * an.fh, an.fw, an.fh, w / 2 - dw / 2, w - dh - 2 - jump, dw, dh); });
   requestAnimationFrame(podiumLoop);
 }

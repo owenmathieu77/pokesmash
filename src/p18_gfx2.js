@@ -27,7 +27,7 @@ function outlOf(an, fi, row, color, pad) {
   e = { cv:c, pad }; OUTL.set(k, e); return e;
 }
 function spBlit(L, x, y, alpha, color) {            // L : { an, fi, row, ax, ay } ; dessine la frame (ou sa silhouette colorée)
-  ctx.globalAlpha = alpha; const an = L.an; ctx.imageSmoothingEnabled = !an.smooth;
+  ctx.globalAlpha = alpha; const an = L.an;
   if (color) ctx.drawImage(silOf(an, L.fi, L.row, color), Math.round(x - L.ax * SC), Math.round(y - L.ay * SC), an.fw * SC, an.fh * SC);
   else ctx.drawImage(an.img, L.fi * an.fw, L.row * an.fh, an.fw, an.fh, Math.round(x - L.ax * SC), Math.round(y - L.ay * SC), an.fw * SC, an.fh * SC);
 }

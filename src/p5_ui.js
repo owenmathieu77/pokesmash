@@ -49,7 +49,7 @@ function showHelp() {
     h('div', { class:'panel txt' },
       h('p', null, h('b', null, 'Touches = positions physiques : '), 'sur AZERTY, appuyez sur ZQSD à la place de WASD.'),
       h('p', null, h('b', null, 'Choix du Pokémon : '), 'cliquez un Pokémon pour choisir son évolution (ex. Axoloto → Maraiste, les 8 évolutions d\'Évoli…) et l\'activer en chromatique ✨. 🎲 = hasard. Les touches se reprogramment dans ⚙️ Paramètres.'),
-      h('p', null, h('b', null, 'Atelier de fusion 🧬 : '), 'choisissez la tête d\'un Pokémon, le corps d\'un autre et la queue d\'un troisième : il est créé le temps de la session et placé en premier dans le menu. Tête = spécial neutre, corps = taille/poids/remontée, queue = spéciaux côté/bas et vitesse. Les fusions légendaires (Kyurem Blanc/Noir, Necrozma Crinière du Soleil/Ailes de la Lune, Calyrex…) sont déjà prêtes dans la grille, marquées 🧬.'),
+      h('p', null, h('b', null, 'Atelier de fusion 🧬 : '), 'choisissez la tête d\'un Pokémon, le corps d\'un autre et la queue d\'un troisième : il est créé le temps de la session et placé en premier dans le menu. Tête = spécial neutre, corps = taille/poids/remontée, queue = spéciaux côté/bas et vitesse. Les fusions légendaires (Kyurem Blanc et Kyurem Noir) sont déjà prêtes dans la grille, marquées 🧬.'),
       h('p', null, h('b', null, 'Méga-évolutions ⚡ : '), 'de nombreux Pokémon ont une ou deux méga-évolutions (clic droit sur leur case ou bouton ▾, puis colonne ⚡). Elles changent le type, la puissance, le poids et la vitesse. En combat, si le stade n\'est pas verrouillé, le Pokémon méga-évolue tout seul dès que sa jauge Smash atteint 100 % : il garde son ultime prêt et redevient normal après un K.O.'),
       h('p', null, h('b', null, 'Objets : '), '🍒 baie · 💊 potion · 💪 force · 👟 vitesse · ⭐ étoile · 🛡 barrière · 💖 vie · 🍄 géant · 🌿 régénération · 🚀 sauts bonus · ⚡ éclair · ☄️ météores · 💣 bombe, 🔴 Poké Ball, 🧊 glaçon, 🍌 banane (à lancer avec attaque) · ⚔️ épée et 🔨 marteau (attaque = coup d\'arme).'),
       h('p', null, h('b', null, 'Attaque ultime ⭐ : '), 'la barre Smash se remplit quand vous infligez ou subissez des dégâts, et la Boule Smash flotte dans les airs : cassez-la en plusieurs coups. Quand vous brillez, un spécial neutre déclenche votre ultime, lié au type du Pokémon (Feu : tourbillon de flammes, Eau : raz-de-marée, Plante : jungle, Électrik : foudre, Dragon : colère draconique, Spectre : cauchemar…).'),
@@ -66,7 +66,7 @@ function showHelp() {
       h('div', { class:'talents' }, Object.keys(TAL).map(k => h('div', { class:'tal' }, h('b', null, TAL[k].icon + ' ' + TAL[k].name + ' : '), TAL[k].desc))),
       h('p', null, h('b', null, 'Échap : '), 'pause (local). M : son on/off.'),
       h('p', null, h('b', null, 'En ligne : '), 'l\'hôte voit un code à 6 caractères, l\'invité le saisit. Connexion directe (WebRTC) via un serveur PeerJS public ; peut échouer sur certains réseaux (pare-feu stricts, certains réseaux d\'entreprise).'),
-      h('p', null, h('b', null, 'Crédits : '), 'jeu fait par Mathieu Owen ; sprites de la communauté PMDCollab (sprites.pmdcollab.org, dépôt github.com/PMDCollab/SpriteCollab), licence CC BY-NC 4.0, usage non commercial avec attribution. La liste des artistes se trouve dans le dépôt. Illustrations officielles des fusions légendaires : dépôt PokeAPI/sprites (github.com/PokeAPI/sprites). Pokémon © Nintendo / Game Freak / Creatures Inc.')),
+      h('p', null, h('b', null, 'Crédits : '), 'jeu fait par Mathieu Owen ; sprites de la communauté PMDCollab (sprites.pmdcollab.org, dépôt github.com/PMDCollab/SpriteCollab), licence CC BY-NC 4.0, usage non commercial avec attribution. La liste des artistes se trouve dans le dépôt. Pokémon © Nintendo / Game Freak / Creatures Inc.')),
     btn('← Retour', showMenu));
 }
 
@@ -74,10 +74,10 @@ function showHelp() {
 // ---------------------------------------------------------------- PORTRAITS, FORMES, ÉVOLUTIONS
 function portraitEl(ch, shiny, cls) {
   const id = ch.custom ? ch.custom.head : (ch.mega ? ch.baseId : ch.id);
-  if (ch.art) {                                         // fusion légendaire : illustration officielle
-    const img = h('img', { class:(cls ? cls + ' ' : '') + 'art', alt:'', loading:'lazy', decoding:'async', src:artURL(ch), style:shiny ? 'filter:hue-rotate(' + shinyHue(ch) + 'deg) saturate(1.2)' : '' });
+  if (ch.pmd) {                                         // fusion légendaire avec sprite PMD (Kyurem Blanc/Noir)
+    const img = h('img', { class:cls || '', alt:'', loading:'lazy', decoding:'async', src:BASE + 'portrait/' + ch.pmd + (shiny ? '/0001' : '') + '/Normal.png' });
     img.onerror = function () {
-      if (!this.__fb) { this.__fb = true; this.classList.remove('art'); this.style.filter = ''; this.src = BASE + 'portrait/' + id + '/Normal.png'; }
+      if (shiny && !this.__fb) { this.__fb = true; this.style.filter = 'hue-rotate(' + shinyHue(ch) + 'deg) saturate(1.2)'; this.src = BASE + 'portrait/' + ch.pmd + '/Normal.png'; }
       else this.style.visibility = 'hidden';
     };
     return img;
@@ -228,7 +228,7 @@ function showSelect(mode) {
       if (q && !norm(ch.name).includes(q)) continue;
       roster.appendChild(tagCell(h('button', { class:'cell cust', title:'Pokémon créé : ' + ch.name, style:cellStyle(ow), onclick:() => pickChar(i, false) }, portraitEl(ch, false), h('span', null, '🧬 ' + ch.name)), -1, i));
     }
-    for (const i of (typeof CANON_FORMS !== 'undefined' ? CANON_FORMS : [])) {     // fusions légendaires (Kyurem, Necrozma, Calyrex…)
+    for (const i of (typeof CANON_FORMS !== 'undefined' ? CANON_FORMS : [])) {     // fusions légendaires (Kyurem Blanc, Kyurem Noir)
       const ch = CHARS[i], ow = S.slots.map((sl, si) => (sl.kind !== 'off' && sl.char === i) ? si : -1).filter(x => x >= 0);
       if (q && !norm(ch.name).includes(q)) continue;
       if (S.tf && ultTypeOf(ch) !== S.tf) continue;

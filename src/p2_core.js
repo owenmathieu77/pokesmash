@@ -215,18 +215,16 @@ function recolor(img, deg) {                      // fausse « chromatique » : 
     x.putImageData(d, 0, 0); return cv;
   } catch (e) { return img; }
 }
-const ART_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/';
-const artURL = ch => ART_BASE + ch.art + '.png';                      // illustration officielle (fusions légendaires)
-const spriteKeyOf = (ch, shiny) => (ch.art ? 'art:' + ch.id : ch.custom ? 'cu:' + ch.id : ch.id) + (shiny ? '*' : '');
+const spriteKeyOf = (ch, shiny) => (ch.pmd ? 'pmd:' + ch.pmd : ch.custom ? 'cu:' + ch.id : ch.id) + (shiny ? '*' : '');
 const spriteOf = (ch, shiny) => spriteObj[spriteKeyOf(ch, shiny)];
 function loadSprites(ch, shiny) {
-  if (ch.art) return loadArtSprites(ch, shiny);
-  if (ch.custom) return loadCustomSprites(ch, shiny);
-  const key = ch.id + (shiny ? '*' : '');
+  if (ch.custom && !ch.pmd) return loadCustomSprites(ch, shiny);
+  const key = spriteKeyOf(ch, shiny);
   if (spriteCache[key]) return spriteCache[key];
   const out = spriteObj[key] = { anims:{}, ok:false };
   return spriteCache[key] = (async () => {
-    const base = BASE + 'sprite/' + ch.id + '/', sbase = base + '0000/0001/', hue = shinyHue(ch);
+    // forme alternative (ex. Kyurem Blanc = 0646/0002) : même dépôt PMDCollab, dossier de la forme ; chromatique dans le sous-dossier 0001
+    const base = ch.pmd ? BASE + 'sprite/' + ch.pmd + '/' : BASE + 'sprite/' + ch.id + '/', sbase = ch.pmd ? base + '0001/' : base + '0000/0001/', hue = shinyHue(ch);
     try {
       let txt = null, realShiny = false;
       if (shiny) { txt = await fetchText(sbase + 'AnimData.xml'); realShiny = !!txt; }
@@ -306,38 +304,6 @@ function loadCustomSprites(ch, shiny) {
       }
       out.ok = Object.keys(out.anims).length > 0;
     } catch (e) { /* ignoré */ }
-    return out;
-  })();
-}
-// Fusions légendaires officielles : illustration officielle (PokeAPI) découpée sur place, sans passer par l'atelier.
-// Une seule image, recadrée sur le dessin, rangée 2 (droite) et rangée 6 (gauche, miroir), taille adaptée au combattant.
-function loadArtSprites(ch, shiny) {
-  const key = spriteKeyOf(ch, shiny);
-  if (spriteCache[key]) return spriteCache[key];
-  const out = spriteObj[key] = { anims:{}, ok:false };
-  return spriteCache[key] = (async () => {
-    try {
-      let img = await loadImage(artURL(ch));
-      if (!img) return out;
-      if (shiny) img = recolor(img, shinyHue(ch));
-      let sx = 0, sy = 0, sw = img.width, sh = img.height;
-      try {                                      // recadre sur le dessin (enlève les marges transparentes)
-        const tc = document.createElement('canvas'); tc.width = img.width; tc.height = img.height;
-        const tg = tc.getContext('2d'); tg.drawImage(img, 0, 0);
-        const d = tg.getImageData(0, 0, tc.width, tc.height).data; let x0 = tc.width, y0 = tc.height, x1 = -1, y1 = -1;
-        for (let y = 0; y < tc.height; y++) for (let x = 0; x < tc.width; x++) if (d[(y * tc.width + x) * 4 + 3] > 12) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-        if (x1 > x0 && y1 > y0) { sx = x0; sy = y0; sw = x1 - x0 + 1; sh = y1 - y0 + 1; }
-      } catch (e) { /* pixels protégés : image entière */ }
-      const T = Math.max(24, Math.round(ch.h * 1.35 / SC)), fw = T, fh = T, sc = Math.min(fw / sw, fh / sh);
-      const dw = Math.max(1, Math.round(sw * sc)), dh = Math.max(1, Math.round(sh * sc)), dx = Math.round((fw - dw) / 2), dy = fh - dh;
-      const cv = document.createElement('canvas'); cv.width = fw; cv.height = fh * 8;
-      const g = cv.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      g.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);                                                          // rangée 2 : vers la droite
-      g.save(); g.translate(fw, 6 * fh); g.scale(-1, 1); g.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); g.restore();   // rangée 6 : vers la gauche
-      const an = { fw, fh, durs:[10], img:cv, anch:{ 2:[{ x:fw / 2, y:fh - 1 }], 6:[{ x:fw / 2, y:fh - 1 }] }, smooth:true };
-      for (const w of WANT) out.anims[w] = an;
-      out.ok = true;
-    } catch (e) { /* hors-ligne : forme de remplacement */ }
     return out;
   })();
 }
