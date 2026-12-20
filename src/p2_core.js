@@ -376,7 +376,7 @@ function launch(victim, att, dmg, base, gr, ang, dirSign, px, py, quiet) {
   }
   if (victim.grounded && vy > 0) vy = -vy * .4;
   victim.vx = vx; victim.vy = vy; victim.grounded = false; victim.state = 'hurt'; victim.st = 0;
-  victim.hurtT = clamp(kb / 1700, .16, .7); victim.move = null; victim.face = -dirSign; victim.heldBy = null; victim.lastHit = att.idx;
+  victim.hurtT = clamp(.16 + kb / 1800, .18, .7); victim.move = null; victim.face = -dirSign; victim.heldBy = null; victim.lastHit = att.idx;
   if (quiet) { fxSparks(px, py, att.ch.color, 3, 180); return; }
   G.hitstop = Math.min(.11, .03 + dmg * .0045);
   fxShake(Math.min(10, dmg * .6 + kb / 220));
@@ -412,6 +412,20 @@ function applyHit(victim, att, dmg, base, gr, ang, dirSign, px, py, spec) {
   if (att.mom > 0) dmg *= 1.25;
   if (hasT(att, 'focus') && att.focusT >= 4) { dmg *= 1.35; att.focusT = 0; fxText(att.x, att.y - att.ch.h - 20, '🎯 Concentration !', '#ffd0f0'); }
   dmg = hitMods(att, victim, dmg, spec);
+  // compteur de combo : coups consécutifs du même attaquant sur la même cible (moins d'1,2 s d'écart)
+  if (att && victim) {
+    const tNow = G.time || 0, prev = att.chain;
+    if (prev && prev.v === victim && tNow - prev.t < 1.2 && victim.state === 'hurt') prev.n++; else att.chain = { v:victim, n:1, t:tNow };
+    att.chain.t = tNow;
+    if (att.chain.n >= 2 && localHuman(att) && att.kind === 'human') fxText(att.x, att.y - att.ch.h - 24, 'COMBO x' + att.chain.n, '#ffd93b', 15);
+  }
+  if (G.ev && G.ev.on) {
+    if (localHuman(att)) {
+      G.ev.dmg += dmg; const tNow = G.time || 0;
+      if (tNow - G.ev.hitT < 1.1) G.ev.combo++; else G.ev.combo = 1;
+      G.ev.hitT = tNow; G.ev.comboBest = Math.max(G.ev.comboBest, G.ev.combo);
+    } else if (localHuman(victim)) G.ev.taken += dmg;
+  }
   const m = victim.move;
   if (victim.state === 'attack' && m && m.kind === 'counter' && victim.mt >= m.win0 && victim.mt <= m.win1 && !att.countered) {
     victim.inv = .4; victim.mt = Math.max(victim.mt, m.dur * .75);
@@ -428,6 +442,7 @@ function applyHit(victim, att, dmg, base, gr, ang, dirSign, px, py, spec) {
       fxText(victim.x, victim.y - victim.ch.h - 16, '✨ PARADE !', '#ffe45a'); fxSfx('shield'); G.hitstop = Math.max(G.hitstop, .09);
       if (att && att.state === 'attack' && att.move) { att.vx -= dirSign * 260; att.mt = Math.max(att.mt, att.move.dur * .7); }
       statTech(victim, 'parries');
+      if (G.ev && G.ev.on && localHuman(victim)) G.ev.parries++;
       return;
     }
     // bouclier directionnel : le stick vers l'attaquant renforce le bouclier, le stick opposé le fragilise
@@ -479,6 +494,12 @@ function startMove(f, m, name, inp) {
   }
   if (m.kind === 'blink') f.teleDir = { x:f.face, y:0 };
   if (m.kind === 'grab') fxSfx('grab');
+  f.chgCount = 0;
+  if (G.ev && G.ev.on && localHuman(f)) {
+    if (['nair', 'fair', 'bair', 'uair', 'dair'].includes(name)) G.ev.airs++;
+    else if (['nb', 'sb', 'ub', 'db'].includes(name)) G.ev.specs++;
+    else if (NORMAL_KEYS.includes(name)) G.ev.normals++;
+  }
 }
 function pickNormal(f, inp, dir, oldFace) {
   if (f.grounded) {
@@ -726,6 +747,7 @@ function stepAttack(f, inp, dt) {
       }
       if (!vulnerable(foe) || !overlap(A, bodyRect(foe))) continue;
       f.hitSet.add(foe);
+      if (G.ev && G.ev.on && localHuman(f) && f.charge >= .35 && !f.chgCount) { f.chgCount = 1; G.ev.smashes++; }
       const ds = (m.flip ? -f.face : f.face), rad = (m.kind === 'slam') ? (Math.sign(foe.x - f.x) || f.face) : ds;
       applyHit(foe, f, m.dmg * f.cm, m.base * (1 + (f.cm - 1) * 1.15), m.gr, m.ang, rad, A.x + A.w / 2, A.y + A.h / 2, !!m.kind);
     }
@@ -743,6 +765,7 @@ function respawn(f) {
   f.inv = 2.6; f.airJumps = f.ch.air; f.usedRec = false; f.grounded = false; f.shield = 100; f.buff = f.haste = f.barrier = f.star = f.giant = f.regen = f.jumpB = f.frozen = 0; f.held = null; f.move = null; f.status = null; f.charge = 0; f.cm = 1; f.ledge = null;
 }
 function ko(f) {
+  if (G.ev && G.ev.on) { const k = G.fighters[f.lastHit]; if (k && k !== f && localHuman(k)) G.ev.kos++; if (localHuman(f) && !f.hidden) G.ev.deaths++; }
   { const k = G.fighters[f.lastHit]; if (k && k !== f && hasT(k, 'momentum')) { k.mom = 12; fxText(k.x, k.y - k.ch.h - 24, '🐲 Fureur !', '#ff9a4a'); } }
   repMark('ko', f); statKo(f); msKo(f); koCamStart(f); fxSfx('cry:' + f.ch.id + ':ko');
   f.stocks--; fxSfx('ko'); fxShake(14);
