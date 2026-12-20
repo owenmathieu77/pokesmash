@@ -120,6 +120,24 @@ async function api(req, res, url) {
   }
   if (p.startsWith('/api/rooms/') && m === 'DELETE') { delete mem.rooms[p.slice(11)]; return send(res, 200, { ok:true }); }
 
+  // ----- file d'attente du match classé (pendant 5 s)
+  if (p === '/api/ranked' && m === 'POST') {
+    if (limited('rk:' + ipOf(req), 60, 60000)) return send(res, 429, { error:'trop de requêtes' });
+    const b = await readBody(req, 1000), code = String(b.code || '').toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) return send(res, 400, { error:'code invalide' });
+    mem.ranked = mem.ranked || {}; const t = now();
+    for (const k of Object.keys(mem.ranked)) if (t - mem.ranked[k].ts > 12000) delete mem.ranked[k];
+    const other = Object.keys(mem.ranked).map(k => mem.ranked[k]).find(e => e.code !== code && !e.paired);
+    mem.ranked[code] = { code, ts:t, paired:false };
+    if (other) { other.paired = true; other.peer = code; return send(res, 200, { peer:other.code }); }
+    return send(res, 200, { wait:true });
+  }
+  if (p === '/api/ranked' && m === 'GET') {
+    const e = mem.ranked && mem.ranked[String(url.searchParams.get('code') || '').toUpperCase()];
+    return send(res, 200, { paired:!!(e && e.paired), peer:(e && e.peer) || null });
+  }
+  if (p.startsWith('/api/ranked/') && m === 'DELETE') { if (mem.ranked) delete mem.ranked[p.slice(12).toUpperCase()]; return send(res, 200, { ok:true }); }
+
   // ----- comptes
   if (p === '/api/register' && m === 'POST') {
     if (limited('reg:' + ipOf(req), 8, 3600000)) return send(res, 429, { error:'Trop de créations de compte depuis cette adresse, réessayez plus tard.' });
