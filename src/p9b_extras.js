@@ -34,7 +34,7 @@ function envTick(dt) {
         if (E.pt > 5.5) { E.state = 'idle'; E.wind = 0; E.t = 0; E.next = 20 + Math.random() * 10; }
       }
       break;
-    case 'space':
+    case 'space': case 'lune':
       if (E.state === 'idle' && E.t > E.next) { E.state = 'low'; E.pt = 0; G.gravM = .5; envBanner('🌌 GRAVITÉ FAIBLE !', 'Sautez plus haut'); }
       if (E.state === 'low') { E.pt += dt; if (E.pt > 9) { E.state = 'idle'; G.gravM = 1; E.t = 0; E.next = 24 + Math.random() * 10; } }
       break;

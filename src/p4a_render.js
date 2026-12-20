@@ -15,7 +15,7 @@ addEventListener('resize', fit); fit();
 
 const portraitImgs = {};
 function getPortrait(ch, shiny) {
-  const id = ch.custom ? ch.custom.head : ch.id, key = id + (shiny ? '*' : '');
+  const id = ch.custom ? ch.custom.head : (ch.mega ? ch.baseId : ch.id), key = id + (shiny ? '*' : '');
   let im = portraitImgs[key];
   if (!im) {
     im = new Image(); im.crossOrigin = 'anonymous';
@@ -92,6 +92,12 @@ function drawFighter(f) {
     ctx.strokeStyle = `hsla(${(tt * 300) % 360},100%,70%,.85)`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, cy, ch.w * (1 + .1 * pu), ch.h * (.85 + .1 * pu), 0, 0, 7); ctx.stroke();
     ctx.globalAlpha = alpha; ctx.font = '14px system-ui,sans-serif'; ctx.textAlign = 'center';
     for (let i = 0; i < 4; i++) { const a2 = tt * 2.4 + i * 1.57; ctx.fillText('✦', f.x + Math.cos(a2) * ch.w * 1.1, cy + Math.sin(a2) * ch.h * .7); }
+  }
+  if (ch.mega) {
+    const tt = performance.now() / 1000, mc = typeColorOf(ch), pu = .5 + .5 * Math.sin(tt * 7);
+    if (QUAL) glow(f.x, cy, ch.h * (1.35 + .15 * pu), 'hsla(' + Math.round((hashStr(ch.id) % 360)) + ',100%,62%,' + (.26 + .16 * pu) + ')');
+    ctx.save(); ctx.globalAlpha = .75; ctx.strokeStyle = mc; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(f.x, cy, ch.w * (1.05 + .08 * pu), ch.h * (.86 + .06 * pu), 0, 0, 7); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.strokeText('MÉGA', f.x, f.y - ch.h - 34); ctx.fillStyle = '#ffe45a'; ctx.fillText('MÉGA', f.x, f.y - ch.h - 34); ctx.restore();
   }
   if (f.buff > 0) { ctx.fillStyle = 'rgba(255,120,60,.25)'; ctx.beginPath(); ctx.ellipse(f.x, cy, ch.w * .9, ch.h * .75, 0, 0, Math.PI * 2); ctx.fill(); }
   if (f.star > 0) { ctx.fillStyle = `hsla(${(G.time * 600) % 360},100%,60%,.35)`; ctx.beginPath(); ctx.ellipse(f.x, cy, ch.w * 1.0, ch.h * .8, 0, 0, Math.PI * 2); ctx.fill(); }

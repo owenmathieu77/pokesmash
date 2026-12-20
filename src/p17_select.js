@@ -5,7 +5,7 @@ const HAND_SVG = '<svg viewBox="0 0 48 48"><g fill="#fff" stroke="#1a1a24" strok
 const SEL_PAD = { A:0, B:1, X:2, Y:3, LB:4, RB:5, LT:6, RT:7, BACK:8, START:9, UP:12, DOWN:13, LEFT:14, RIGHT:15 };
 const hActive = k => !!(S && S.slots[k] && S.slots[k].kind === 'human' && editable(k));
 const famOfCi = ci => CHARS[ci].custom ? -1 : FAM_OF[CHARS[ci].id];
-function formsOf(ci) { const ch = CHARS[ci]; if (ch.custom) return [ci]; return [].concat(...FAMILIES[FAM_OF[ch.id]]).map(id => CHAR_BY_ID[id]); }
+function formsOf(ci) { const ch = CHARS[ci]; if (ch.custom || ch.isCustom) return [ci]; const fid = ch.mega ? ch.baseId : ch.id, fam = FAM_OF[fid]; if (fam === undefined) return [ci]; return [].concat(...FAMILIES[fam]).map(id => CHAR_BY_ID[id]).concat(MEGAS_OF_FAM[fam] || []); }
 function slotForm(slot, d) {
   const s = S.slots[slot]; if (!s || s.char < 0 || !editable(slot)) return; const L = formsOf(s.char), i = L.indexOf(s.char);
   S.active = slot; pickChar(L[(i + d + L.length) % L.length], s.shiny, s.lock);
@@ -23,7 +23,7 @@ function selectCell(slot, cell) {
   pickChar(keep ? s.char : ci, s.shiny, keep ? s.lock : false);
 }
 function cellClick(e, ci, fi) {                                         // clic souris / toucher sur une case
-  if (!document.querySelector('.hand-layer')) { evoMenu(ci); return; }
+  if (!document.querySelector('.hand-layer')) { if (fi >= 0) evoMenu(ci); else if (S && editable(S.active)) pickChar(ci, false); return; }
   const h0 = HS.hands[HS.mouseHand]; if (h0) { h0.x = e.clientX; h0.y = e.clientY; h0.src = 'mouse'; } handAct(HS.mouseHand, 'A');
 }
 function cycleSelect(el) { el.selectedIndex = (el.selectedIndex + 1) % el.options.length; el.dispatchEvent(new Event('change')); }

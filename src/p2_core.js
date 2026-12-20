@@ -337,7 +337,7 @@ function makeFighter(idx, ch, kind, lvl, sp, x, y, stocks) {
     grounded:true, onSoft:false, plat:null, airJumps:ch.air, dropT:0, inv:1.2, move:null, mname:'', mt:0,
     hitSet:null, fired:false, usedRec:false, cds:{ nb:0, sb:0, db:0 }, hurtT:0, dead:0, fast:false, shield:100,
     tal:talentsOf(ch), arch:archIdOf(ch), talCd:0, archCd:0, efT:0, assT:0, armorT:0, frenzyT:0, charging:0, boss:false, phase:0, calm:0, comboN:0, comboT:0, mom:0, slowT:0, xj:false, focusT:0, still:0, hidden:false, noShield:false, noSpecial:false, spdM:1, evoShift:0, team:-1, status:null, statusT:0, statusTick:0, charge:0, cm:1, atkHold:0, ledge:null, ledgeT:0, ledgeCd:0, baseCh:null, baseSp:null, evoPre:false, dmgM:1, ult:0, ultReady:false, ultDef:null, ultF:{}, buff:0, haste:0, barrier:0, star:0, held:null, uses:0, giant:0, regen:0, jumpB:0, coyote:0, frozen:0, shiny:false, buf:{}, holdT:0, holdTarget:null, heldBy:null, stunT:0, dodgeV:0, lastRe:0, teled:false, teleDir:null, ghost:0,
-    at:0, akey:'', ai:kind === 'cpu' ? { cool:.6, jc:0, react:.2, shT:0, hold:0 } : null, netIn:blank(), countered:false,
+    megaOn:false, at:0, akey:'', ai:kind === 'cpu' ? { cool:.6, jc:0, react:.2, shT:0, hold:0 } : null, netIn:blank(), countered:false,
   };
 }
 
@@ -863,6 +863,7 @@ function chargeBar(f, amt) {
 }
 function readyUlt(f) {
   f.ult = 100; f.ultReady = true; fxSfx('item'); fxSparks(f.x, f.y - f.ch.h / 2, '#ffe45a', 26, 380);
+  if (tryMega(f)) return;
   fxText(f.x, f.y - f.ch.h - 30, '⭐ SMASH PRÊT : spécial neutre !', '#ffe45a');
 }
 function startUlt(f) {
@@ -978,7 +979,7 @@ function breakBall(f) {
   const b = G.ball; G.ball = null; G.ballT = 40 + Math.random() * 25;
   fxSparks(b.x, b.y, '#ffe45a', 40, 520); fxSparks(b.x, b.y, '#ff7ad9', 24, 420); fxSparks(b.x, b.y, '#7ae8ff', 24, 420); fxShake(10); fxSfx('ko');
   statBall(f);
-  if (f.state !== 'dead') { f.ult = 100; f.ultReady = true; fxText(f.x, f.y - f.ch.h - 30, '⭐ BOULE SMASH ! spécial neutre = ULTIME', '#ffe45a'); }
+  if (f.state !== 'dead') { f.ult = 100; f.ultReady = true; if (!tryMega(f)) fxText(f.x, f.y - f.ch.h - 30, '⭐ BOULE SMASH ! spécial neutre = ULTIME', '#ffe45a'); }
 }
 function updateBall() {
   const bd = G.stage.bounds;
@@ -997,7 +998,7 @@ function updateBall() {
 
 // ================================================================ ÉVOLUTION EN COMBAT
 function evoInfo(f) {
-  if (f.ch.custom || f.ch.isCustom) return null;
+  if (f.ch.custom || f.ch.isCustom || f.ch.mega) return null;
   const fi = FAM_OF[f.ch.id]; if (fi === undefined) return null;
   const fam = FAMILIES[fi], si = fam.findIndex(st => st.includes(f.ch.id)); if (si < 0) return null;
   const rem = fam.length - 1 - si; if (rem <= 0) return null;
@@ -1018,9 +1019,25 @@ function evolveFighter(f, idx) {
   fxText(f.x, f.y - f.ch.h - 36, '✨ ' + old.name + ' → ' + f.ch.name + ' !', '#ffffff');
   if (G.net === 'host') netEvents.push(['ev', f.idx, idx, 1]);
 }
+function tryMega(f) {
+  if (f.megaOn || f.noEvo || SET.game.evo === 'off' || !f.ch || f.ch.mega || f.ch.custom) return false;
+  const list = MEGA_OF[f.ch.id]; if (!list || !list.length) return false;
+  return megaEvolve(f, list[Math.floor(Math.random() * list.length)]);
+}
+function megaEvolve(f, idx) {
+  const old = f.ch, oldSp = f.sp; if (!f.baseCh) { f.baseCh = old; f.baseSp = f.sp; }
+  swapChar(f, idx); f.megaOn = true; f.ult = 100; f.ultReady = true; f.inv = Math.max(f.inv, 1.3); f.shield = 100; f.airJumps = Math.max(f.airJumps, f.ch.air);
+  if (f.state === 'attack' || f.state === 'hurt' || f.state === 'stun' || f.state === 'dodge' || f.state === 'shield') { f.state = 'free'; f.move = null; f.st = 0; }
+  G.hitstop = Math.max(G.hitstop, 1.2);
+  G.evo = { t:1.7, max:1.7, idx:f.idx, from:old.name, to:f.ch.name, oldSp, mega:true };
+  fxSfx('evo'); fxShake(9); fxSparks(f.x, f.y - f.ch.h / 2, '#ffffff', 36, 520); fxSparks(f.x, f.y - f.ch.h / 2, f.ch.color, 26, 420);
+  fxText(f.x, f.y - f.ch.h - 36, '⚡ ' + old.name + ' → ' + f.ch.name + ' !', '#ffe45a');
+  if (G.net === 'host') netEvents.push(['ev', f.idx, idx, 2]);
+  return true;
+}
 function revertEvo(f) {
   if (!f.baseCh) return;
-  f.ch = f.baseCh; f.tal = talentsOf(f.ch); f.arch = archIdOf(f.ch); f.sp = f.baseSp; f.baseCh = null; f.baseSp = null; f.evoPre = false;
+  f.megaOn = false; f.ch = f.baseCh; f.tal = talentsOf(f.ch); f.arch = archIdOf(f.ch); f.sp = f.baseSp; f.baseCh = null; f.baseSp = null; f.evoPre = false;
   if (G.net === 'host') netEvents.push(['ev', f.idx, f.ch.idx, 0]);
 }
 

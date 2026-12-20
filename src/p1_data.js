@@ -465,7 +465,7 @@ const ULT_BY_TYPE = {
   Insecte:  { e:'swarm',  name:'Nuée dévorante',        color:'#a8d83a', dur:2.6 },
   Vol:      { e:'storm',  name:'Ouragan céleste',       color:'#bfe0ff', dur:3.2 },
 };
-const ultTypeOf = ch => TYPE_OF[ch.custom ? ch.custom.head : ch.id] || 'Normal';
+const ultTypeOf = ch => TYPE_OF[ch.id] || TYPE_OF[ch.custom ? ch.custom.head : ch.id] || 'Normal';
 
 // Ultimes signatures (en plus de l'ultime par type) : nom et combinaison d'effets propres à chaque Pokémon populaire
 const SIG_ULT = {
@@ -502,7 +502,7 @@ const SIG_ULT = {
   '0373': { name:'Draco-Ouragan',           color:'#6a8ae8', dur:3.5, parts:[{ e:'storm', at:0 }, { e:'blast', at:1.2, len:1300, hh:190 }] },
 };
 const ultOf = ch => {
-  const base = ULT_BY_TYPE[ultTypeOf(ch)] || ULT_BY_TYPE.Normal, sg = SIG_ULT[ch.custom ? ch.custom.head : ch.id];
+  const base = ULT_BY_TYPE[ultTypeOf(ch)] || ULT_BY_TYPE.Normal, sg = SIG_ULT[ch.id] || SIG_ULT[ch.custom ? ch.custom.head : (ch.mega ? ch.baseId : ch.id)];
   return sg ? Object.assign({}, base, sg) : base;
 };
 
