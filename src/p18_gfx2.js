@@ -92,7 +92,7 @@ function drawShadow(f) {
   const p = groundBelow(f); if (!p) return; const ch = f.ch, L = LIGHT[G.stage.theme] || LIGHT.prairie, hgt = clamp((p.y - f.y) / 520, 0, 1), sc = 1 - hgt * .5;
   ctx.fillStyle = 'rgba(0,0,0,' + (.3 * (1 - hgt * .7)) + ')'; ctx.beginPath(); ctx.ellipse(f.x, p.y + 2, ch.w * .6 * sc, 5 * sc, 0, 0, 7); ctx.fill();
   if (QUAL < 1 || LOWFX || !f.ld || SET.game.shadows === 'off') return;
-  const shadows = L.neon ? [[L.neon[0], -.6, .26], [L.neon[1], .6, .26]] : [['#000000', L.k, L.a]];
+  const shadows = L._sh || (L._sh = L.neon ? [[L.neon[0], -.6, .26], [L.neon[1], .6, .26]] : [['#000000', L.k, L.a]]);
   for (const [col, k, a] of shadows) { if (a <= 0) continue;
     ctx.save(); ctx.beginPath(); ctx.rect(p.x, p.y, p.w, 70); ctx.clip(); ctx.translate(f.x, p.y + 1); ctx.transform(1, 0, -k, -.32 * (1 - hgt * .4), 0, 0); spBlit(f.ld, 0, 0, a * (1 - hgt * .6), col); ctx.restore(); }
   ctx.globalAlpha = 1;
@@ -111,7 +111,7 @@ function drawSprite(f, af, an, key, alpha) {
   if (!an) { ctx.fillStyle = ch.color; ctx.beginPath(); ctx.roundRect(f.x - ch.w / 2, f.y - ch.h, ch.w, ch.h, 8); ctx.fill(); ctx.fillStyle = '#000'; ctx.fillRect(f.x + f.face * 6 - 3, f.y - ch.h + 12, 6, 6); return; }
   const n = an.durs.length; let fi = 0;
   if (af.mode === 'prog') fi = Math.min(n - 1, Math.floor(clamp(af.p, 0, .999) * n));
-  else { const total = an.durs.reduce((a, b) => a + b, 0) / 60 || 1; let t = (f.at % total) * 60, acc = 0; for (let i = 0; i < n; i++) { acc += an.durs[i]; if (t < acc) { fi = i; break; } } }
+  else { const total = animTotal(an); let t = (f.at % total) * 60, acc = 0; for (let i = 0; i < n; i++) { acc += an.durs[i]; if (t < acc) { fi = i; break; } } }
   const row = f.face > 0 ? 2 : 6, an2 = an.anch && an.anch[row] && an.anch[row][fi], ok2 = an2 && an2.y > an.fh * .35, ax = ok2 ? an2.x : an.fw / 2, ay = ok2 ? an2.y : an.fh - 6;
   const L = f.ld = { an, fi, row, ax, ay };
   ctx.imageSmoothingEnabled = false;

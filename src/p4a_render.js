@@ -1,6 +1,6 @@
 // ================================================================ RENDU
 const canvas = document.getElementById('c');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { alpha:false, desynchronized:true });   // pas de transparence : composition plus rapide, latence réduite
 canvas.width = W; canvas.height = H;
 let fdt = 0, rScale = 1, fpsAvg = 60, rAlpha = 1, interpList = null;
 function setRenderScale(s) {                         // résolution interne réduite sur les appareils lents (moins de pixels à remplir)
@@ -38,23 +38,29 @@ function drawPortrait(im, x, y, s) {
   if (im.__hue && ctx.filter !== undefined) { ctx.filter = 'hue-rotate(' + im.__hue + 'deg) saturate(1.2)'; ctx.drawImage(im, x, y, s, s); ctx.filter = 'none'; } else ctx.drawImage(im, x, y, s, s);
 }
 function pickAnim(sp, names) { if (!sp) return null; for (const n of names) if (sp.anims[n]) return sp.anims[n]; return null; }
+const animTotal = an => an._tot !== undefined ? an._tot : (an._tot = an.durs.reduce((a, b) => a + b, 0) / 60 || 1);   // durée d'une boucle, calculée une fois
+// profils d'animation réutilisés (aucun objet ni tableau créé par image et par combattant)
+const AF_IDLE = { n:['Idle'], mode:'loop' }, AF_WALK = { n:['Walk','Idle'], mode:'loop' }, AF_AIR = { n:['Hop','Float','Walk','Idle'], mode:'loop' }, AF_POSE = { n:['Pose','Hop','Idle'], mode:'loop' },
+  AF_HURT = { n:['Hurt','Pain','Cringe','Idle'], mode:'loop' }, AF_STUN = { n:['Pain','LostBalance','Hurt','Cringe'], mode:'loop' }, AF_GRABBED = { n:['Cringe','Hurt','Pain'], mode:'loop' },
+  AF_HOLD = { n:['Pull','Strike','Idle'], mode:'loop' }, AF_SHIELD = { n:['Sit','Idle'], mode:'loop' }, AF_DODGE = { n:['Hop','Rotate','Walk','Idle'], mode:'loop' },
+  AF_SPAWN = { n:['Float','Hop','Idle'], mode:'loop' }, AF_LEDGE = { n:['Sit','Hop','Float','Idle'], mode:'loop' }, AF_ATK = { n:null, mode:'prog', p:0 };
 function animFor(f) {
-  if (G.scene === 'over' && isWinnerF(f)) return { n:['Pose', 'Hop', 'Idle'], mode:'loop' };
-  if (G.cd > 0 && G.scene === 'fight' && f.state === 'free') return { n:['Pose', 'Hop', 'Idle'], mode:'loop' };
+  if (G.scene === 'over' && isWinnerF(f)) return AF_POSE;
+  if (G.cd > 0 && G.scene === 'fight' && f.state === 'free') return AF_POSE;
   switch (f.state) {
-    case 'hurt':    return { n:['Hurt','Pain','Cringe','Idle'], mode:'loop' };
-    case 'stun':    return { n:['Pain','LostBalance','Hurt','Cringe'], mode:'loop' };
-    case 'grabbed': return { n:['Cringe','Hurt','Pain'], mode:'loop' };
-    case 'hold':    return { n:['Pull','Strike','Idle'], mode:'loop' };
-    case 'shield':  return { n:['Sit','Idle'], mode:'loop' };
-    case 'dodge':   return { n:['Hop','Rotate','Walk','Idle'], mode:'loop' };
-    case 'spawn':   return { n:['Float','Hop','Idle'], mode:'loop' };
-    case 'ledge':   return { n:['Sit','Hop','Float','Idle'], mode:'loop' };
-    case 'attack':  return { n:f.move.anim, mode:'prog', p:f.mt / f.move.dur };
+    case 'hurt':    return AF_HURT;
+    case 'stun':    return AF_STUN;
+    case 'grabbed': return AF_GRABBED;
+    case 'hold':    return AF_HOLD;
+    case 'shield':  return AF_SHIELD;
+    case 'dodge':   return AF_DODGE;
+    case 'spawn':   return AF_SPAWN;
+    case 'ledge':   return AF_LEDGE;
+    case 'attack':  AF_ATK.n = f.move.anim; AF_ATK.p = f.mt / f.move.dur; return AF_ATK;
   }
-  if (!f.grounded) return { n:['Hop','Float','Walk','Idle'], mode:'loop' };
-  if (Math.abs(f.vx) > 30) return { n:['Walk','Idle'], mode:'loop' };
-  return { n:['Idle'], mode:'loop' };
+  if (!f.grounded) return AF_AIR;
+  if (Math.abs(f.vx) > 30) return AF_WALK;
+  return AF_IDLE;
 }
 
 // ---------------------------------------------------------------- CAMÉRA (suit les combattants, dézoome si besoin)
@@ -192,9 +198,9 @@ function drawProj(p) {
   const a = clamp(p.life / p.max, 0, 1);
   const r = p.r * (p.mine ? 1 : (p.p.dmg >= 9 && !p.p.boom ? .8 + .4 * (1 - a) : 1));
   const col = p.p.color || p.owner.ch.color;
-  const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, r * 1.8);
-  g.addColorStop(0, '#fff'); g.addColorStop(.35, col); g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.8, 0, Math.PI * 2); ctx.fill();
+  glow(p.x, p.y, r * 1.8, col);                        // halo pré-rendu (pas de dégradé créé par projectile et par image)
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, r * .5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = col; ctx.globalAlpha = .55; ctx.beginPath(); ctx.arc(p.x, p.y, r * .85, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   if (p.mine) { ctx.strokeStyle = '#ff5a5a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke(); }
 }
 function drawItem(it, t) {
@@ -274,10 +280,11 @@ function drawHints() {
 }
 
 // ---------------------------------------------------------------- INTERPOLATION DE RENDU (entre deux pas de simulation, pour les écrans 60/120/144 Hz)
+const INTL = [];
 function interpBegin(a) {
   interpList = null;
   if (a >= .999 || rAlpha >= .999) return;
-  const L = interpList = [], put = o => {
+  const L = interpList = INTL; L.length = 0; const put = o => {
     const px = o._px, py = o._py; if (px === undefined) return;
     const dx = o.x - px, dy = o.y - py; if (dx * dx + dy * dy > 160 * 160) return;      // garde-fou : téléportation ou réapparition
     L.push(o, o.x, o.y); o.x = px + dx * a; o.y = py + dy * a;

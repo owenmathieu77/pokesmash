@@ -7,16 +7,24 @@ const typeColorOf = ch => TYPE_COL[ultTypeOf(ch)] || '#cccccc';
 const typeIconOf = ch => TYPE_ICON[ultTypeOf(ch)] || '⚪';
 
 // ---------------------------------------------------------------- 1. HUD habillé par type
+const HUDG = new Map();
 function hudFrame(f, x, y, pw) {
   const st = SET.game.hud || 'type';
   if (st === 'minimal') { if (typeof cosmeticFrame === 'function') cosmeticFrame(f, x, y, pw); return; }
   if (st === 'classic') { ctx.strokeStyle = tcol(f); ctx.lineWidth = 3; ctx.stroke(); if (typeof cosmeticFrame === 'function') cosmeticFrame(f, x, y, pw); return; }
-  const tc = typeColorOf(f.ch), pc = tcol(f), g = ctx.createLinearGradient(x, y, x + pw, y + 72);
-  g.addColorStop(0, pc); g.addColorStop(.55, tc); g.addColorStop(1, pc);
-  ctx.save(); if (st === 'neon') { ctx.shadowColor = tc; ctx.shadowBlur = 14; } ctx.strokeStyle = g; ctx.lineWidth = st === 'neon' ? 3.5 : 3; ctx.stroke(); ctx.restore();
+  const tc = typeColorOf(f.ch), pc = tcol(f);
+  // dégradés du cadre mis en cache (positions et couleurs identiques à chaque image)
+  const hk = st + '|' + x + '|' + y + '|' + pw + '|' + pc + '|' + tc; let hc = HUDG.get(hk);
+  if (!hc) {
+    const g = ctx.createLinearGradient(x, y, x + pw, y + 72);
+    g.addColorStop(0, pc); g.addColorStop(.55, tc); g.addColorStop(1, pc);
+    const [r, gg, b] = hexRgb(tc), tg = ctx.createLinearGradient(x, y, x + pw, y);
+    tg.addColorStop(0, 'rgba(' + r + ',' + gg + ',' + b + ',.9)'); tg.addColorStop(1, 'rgba(' + r + ',' + gg + ',' + b + ',.1)');
+    hc = { g, tg }; if (HUDG.size > 48) HUDG.clear(); HUDG.set(hk, hc);
+  }
+  ctx.save(); if (st === 'neon') { ctx.shadowColor = tc; ctx.shadowBlur = 14; } ctx.strokeStyle = hc.g; ctx.lineWidth = st === 'neon' ? 3.5 : 3; ctx.stroke(); ctx.restore();
   ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, pw, 72, 12); ctx.clip();
-  const [r, gg, b] = hexRgb(tc), tg = ctx.createLinearGradient(x, y, x + pw, y);
-  tg.addColorStop(0, 'rgba(' + r + ',' + gg + ',' + b + ',.9)'); tg.addColorStop(1, 'rgba(' + r + ',' + gg + ',' + b + ',.1)'); ctx.fillStyle = tg; ctx.fillRect(x, y, pw, 4);
+  ctx.fillStyle = hc.tg; ctx.fillRect(x, y, pw, 4);
   ctx.globalAlpha = .1; ctx.fillStyle = tc; ctx.fillRect(x, y, pw, 72); ctx.restore();
   ctx.font = '13px system-ui,sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.fillText(typeIconOf(f.ch), x + pw - 8, y + 20);
   if (typeof cosmeticFrame === 'function') cosmeticFrame(f, x, y, pw);

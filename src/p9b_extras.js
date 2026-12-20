@@ -131,37 +131,73 @@ function repUpdate(dt) {
 })();
 
 // ================================================================ NAVIGATION DES MENUS (clavier, manette, tactile)
-const NAV = { last:null, cool:0, held:0, prev:{} };
+const NAV = { last:null, cool:0, held:0, prev:{}, holdDir:null, rep:0, sndT:0 };
 const uiVisible = () => ui.className.indexOf('hidden') < 0 && ui.childNodes.length > 0 && G.scene !== 'fight' && G.scene !== 'replay';
-const navItems = () => Array.from(ui.querySelectorAll('button, select, input[type=checkbox], input[type=range], input[type=search], input[type=text], .cell')).filter(e => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && !e.disabled; });
-function navFocus(el) {
-  const prev = ui.querySelector('.nfocus'); if (prev) prev.classList.remove('nfocus');
-  el.classList.add('nfocus'); el.focus({ preventScroll:true }); try { el.scrollIntoView({ block:'nearest', inline:'nearest' }); } catch (e) { /* ignoré */ }
+const navScope = () => ui.querySelector('.modal') || ui;
+const navVis = e => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && !e.disabled; };
+const navItems = () => Array.from(navScope().querySelectorAll('button, select, input[type=checkbox], input[type=range], input[type=search], input[type=text], .cell')).filter(navVis);
+function navSnd() { const now = performance.now(); if (now - NAV.sndT < 45) return; NAV.sndT = now; try { if (typeof sfx === 'function') sfx('ui'); } catch (e) { /* ignoré */ } }
+function navFocus(el, quiet) {
+  if (!el) return;
+  const prev = ui.querySelector('.nfocus'); if (prev && prev !== el) prev.classList.remove('nfocus');
+  el.classList.add('nfocus');
+  if (document.activeElement !== el) { try { el.focus({ preventScroll:true }); } catch (e) { /* ignoré */ } }
+  try { el.scrollIntoView({ block:'nearest', inline:'nearest' }); } catch (e) { /* ignoré */ }
   const r = el.getBoundingClientRect(); NAV.last = { x:r.left + r.width / 2, y:r.top + r.height / 2 };
+  if (!quiet) navSnd();
+}
+// premier élément du nouvel écran : la navigation manette fonctionne dès l'ouverture, sans toucher au stick
+function navAutoFocus() {
+  if (!uiVisible()) return false;
+  if (document.querySelector('.hand-layer')) return false;
+  const scope = navScope();
+  if (scope.querySelector('.sel')) return false;
+  if (scope.querySelector('.nfocus')) return true;
+  const bm = Array.from(scope.querySelectorAll('.bm-tile:not(.back)'));
+  if (bm.length) { navFocus(bm[0], true); return true; }
+  const go = Array.from(scope.querySelectorAll('.btn.go')).filter(navVis);
+  if (go.length) { navFocus(go[0], true); return true; }
+  const items = Array.from(scope.querySelectorAll('button, select, .cell')).filter(navVis);
+  if (items.length) { navFocus(items[0], true); return true; }
+  return false;
 }
 function navMove(dir) {
+  if (!ui.querySelector('.nfocus')) navAutoFocus();
   const items = navItems(); if (!items.length) return;
   let cur = ui.querySelector('.nfocus'); if (!cur || !items.includes(cur)) cur = null;
   if (!cur) {
     if (NAV.last) { let best = null, bd = 1e12; for (const e of items) { const r = e.getBoundingClientRect(), d = (r.left + r.width / 2 - NAV.last.x) ** 2 + (r.top + r.height / 2 - NAV.last.y) ** 2; if (d < bd) { bd = d; best = e; } } navFocus(best); return; }
     navFocus(ui.querySelector('.btn.go') || items[0]); return;
   }
-  if (cur.tagName === 'SELECT' && (dir === 'left' || dir === 'right')) { const n = cur.options.length; cur.selectedIndex = clamp(cur.selectedIndex + (dir === 'right' ? 1 : -1), 0, n - 1); cur.dispatchEvent(new Event('change')); return; }
-  if (cur.tagName === 'INPUT' && cur.type === 'range' && (dir === 'left' || dir === 'right')) { cur.value = String(parseFloat(cur.value) + (dir === 'right' ? 1 : -1) * parseFloat(cur.step || 1)); cur.dispatchEvent(new Event('input')); cur.dispatchEvent(new Event('change')); return; }
+  if (cur.tagName === 'SELECT' && (dir === 'left' || dir === 'right')) { const n = cur.options.length; cur.selectedIndex = clamp(cur.selectedIndex + (dir === 'right' ? 1 : -1), 0, n - 1); cur.dispatchEvent(new Event('change')); navSnd(); return; }
+  if (cur.tagName === 'INPUT' && cur.type === 'range' && (dir === 'left' || dir === 'right')) { cur.value = String(parseFloat(cur.value) + (dir === 'right' ? 1 : -1) * parseFloat(cur.step || 1)); cur.dispatchEvent(new Event('input')); cur.dispatchEvent(new Event('change')); navSnd(); return; }
+  if (cur.tagName === 'INPUT' && cur.type === 'checkbox' && (dir === 'left' || dir === 'right')) { cur.click(); return; }
   const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2; let best = null, bs = 1e12;
   for (const e of items) {
     if (e === cur) continue; const r = e.getBoundingClientRect(), ex = r.left + r.width / 2, ey = r.top + r.height / 2, dx = ex - cx, dy = ey - cy;
     const ok = dir === 'right' ? dx > 6 : dir === 'left' ? dx < -6 : dir === 'down' ? dy > 6 : dy < -6; if (!ok) continue;
-    const s = (dir === 'left' || dir === 'right') ? Math.abs(dx) + 2.2 * Math.abs(dy) : Math.abs(dy) + 2.2 * Math.abs(dx);
+    const s = (dir === 'left' || dir === 'right') ? Math.abs(dx) + 3.2 * Math.abs(dy) : Math.abs(dy) + 3.2 * Math.abs(dx);
     if (s < bs) { bs = s; best = e; }
   }
   if (best) navFocus(best);
 }
 function navBack() {
-  const modal = ui.querySelector('.modal'); const scope = modal || ui;
+  const modal = ui.querySelector('.modal');
+  if (modal) {
+    const mb = Array.from(modal.querySelectorAll('button')).reverse().find(x => /(Annuler|Retour|Fermer|Quitter|←|↩)/.test(x.textContent));
+    if (mb) { mb.click(); return; }
+  }
+  const scope = modal || ui;
   const bk = scope.querySelector('.bm-tile.back'); if (bk) { bk.click(); return; }
-  const b = Array.from(scope.querySelectorAll('button')).find(x => /^(←|Annuler|Retour|Quitter|Menu|Fermer)/.test(x.textContent.trim()));
+  const b = Array.from(scope.querySelectorAll('button')).find(x => /^(←|↩|Annuler|Retour|Quitter|Menu|Fermer)/.test(x.textContent.trim()));
   if (b) b.click();
+}
+function navPadConfirm() {
+  const f = ui.querySelector('.nfocus'); if (!f) return;
+  if (f.tagName === 'INPUT' && (f.type === 'text' || f.type === 'search')) { try { f.focus(); } catch (e) { /* ignoré */ } return; }
+  if (f.tagName === 'SELECT') { f.selectedIndex = (f.selectedIndex + 1) % f.options.length; f.dispatchEvent(new Event('change')); navSnd(); return; }
+  if (f.tagName === 'INPUT' && f.type === 'range') return;
+  f.click();
 }
 function navKey(e) {
   ensureAudio();
@@ -169,23 +205,40 @@ function navKey(e) {
   if (!uiVisible()) return false;
   const t = e.target, typing = t && (t.tagName === 'INPUT' && (t.type === 'text' || t.type === 'search'));
   const map = { ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right' };
-  if (map[e.code] && !typing) { e.preventDefault(); navMove(map[e.code]); return true; }
-  if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !typing) { const f = ui.querySelector('.nfocus'); if (f) { e.preventDefault(); if (f.tagName === 'SELECT') return false; f.click(); return true; } }
+  if (map[e.code] && !typing) { e.preventDefault(); navAutoFocus(); navMove(map[e.code]); return true; }
+  if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !typing) { navAutoFocus(); const f = ui.querySelector('.nfocus'); if (f) { e.preventDefault(); if (f.tagName === 'SELECT') { f.focus(); return false; } f.click(); return true; } }
   if (e.code === 'Escape') { navBack(); return true; }
   return false;
 }
 function uiPadTick(dt) {
-  if (document.querySelector('.hand-layer')) { NAV.prev = {}; return; }
-  if (!uiVisible() || !padInfo.pads.length) { NAV.prev = {}; return; }
+  if (document.querySelector('.hand-layer')) { NAV.prev = {}; NAV.holdDir = null; return; }
+  if (!uiVisible() || !padInfo.pads.length) { NAV.prev = {}; NAV.holdDir = null; return; }
+  const root = ui.querySelector('.bm.out'); if (root) { NAV.prev = {}; NAV.holdDir = null; return; }   // transition de menu en cours : on ne valide pas deux fois
   const g = padInfo.pads[0], ax = g.axes[0] || 0, ay = g.axes[1] || 0, b = i => g.buttons[i] && g.buttons[i].pressed;
-  const cur = { left:ax < -.5 || b(14), right:ax > .5 || b(15), up:ay < -.5 || b(12), down:ay > .5 || b(13), a:b(0), b:b(1), start:b(9) };
+  const dz = .5;
+  const cur = { left:ax < -dz || b(14), right:ax > dz || b(15), up:ay < -dz || b(12), down:ay > dz || b(13), a:b(0), b:b(1), start:b(9) };
+  if (cur.a || cur.b || cur.start || cur.left || cur.right || cur.up || cur.down) { ensureAudio(); }
+  if (!ui.querySelector('.nfocus') && !navAutoFocus()) { NAV.prev = cur; return; }
   NAV.cool -= dt;
-  for (const d of ['left', 'right', 'up', 'down']) if (cur[d] && (!NAV.prev[d] || NAV.cool <= 0)) { navMove(d); NAV.cool = NAV.prev[d] ? .13 : .38; }
-  if (cur.a && !NAV.prev.a) { const f = ui.querySelector('.nfocus'); if (f) f.click(); else navMove('down'); }
+  let dir = null; for (const d of ['left', 'right', 'up', 'down']) if (cur[d]) { dir = d; break; }
+  if (dir) {
+    if (dir !== NAV.holdDir) { NAV.holdDir = dir; NAV.rep = 0; navMove(dir); NAV.cool = .34; }
+    else if (NAV.cool <= 0) { NAV.rep++; navMove(dir); NAV.cool = NAV.rep < 6 ? .125 : .075; }
+  } else { NAV.holdDir = null; NAV.cool = 0; }
+  if (cur.a && !NAV.prev.a) navPadConfirm();
   if (cur.b && !NAV.prev.b) navBack();
   if (cur.start && !NAV.prev.start) { const go = ui.querySelector('.btn.go'); if (go) go.click(); }
   NAV.prev = cur;
 }
+// la souris et la manette partagent le même focus : survoler un bouton garde la navigation manette cohérente
+addEventListener('pointerover', e => {
+  if (e.pointerType === 'touch' || !uiVisible() || document.querySelector('.hand-layer')) return;
+  const t = e.target; if (!t || !t.closest) return;
+  const el = t.closest('button, select, input[type=range], input[type=checkbox], .cell');
+  if (!el || !ui.contains(el) || el.disabled || el.classList.contains('nfocus') || el.classList.contains('bm-tile')) return;
+  const scope = ui.querySelector('.modal'); if (scope && !scope.contains(el)) return;
+  navFocus(el, true);
+}, { passive:true });
 
 // ================================================================ SALONS PUBLICS (serveur) ET RÉSEAU
 const PS = { server:null, hb:null, probed:false };
