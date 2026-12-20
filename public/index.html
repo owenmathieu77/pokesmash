@@ -3771,6 +3771,7 @@ function toggleFullscreen() {
 
 // ================================================================ STATISTIQUES, SUCCÈS ET PROFIL
 const STATS_KEY = 'pokesmash.stats';
+let GUEST = false;                    // mode invité : tous les Pokémon, mais aucune stat, Elo ni classement enregistré
 function loadStats() {
   const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, techs:0, parries:0, classic:0, bossrush:0, allstar:0, coins:0, elo:1000, roster:{}, mastery:{ char:null, streak:0, best:0 }, used:{}, byChar:{}, achv:{} };
   try { Object.assign(d, JSON.parse(localStorage.getItem(STATS_KEY) || '{}')); } catch (e) { /* stockage indisponible */ }
@@ -3819,9 +3820,10 @@ function checkAchv() {
   for (const a of ACHV) if (!STATS.achv[a.id] && a.test(STATS)) { STATS.achv[a.id] = Date.now(); toast('🏆 Succès débloqué : ' + a.icon + ' ' + a.name); sfx('item'); saveStats(); addXp(40); }
   weeklyCheck();
 }
-function stat(k, n) { STATS[k] = (STATS[k] || 0) + (n === undefined ? 1 : n); seasonXp(k, n === undefined ? 1 : n); checkAchv(); }
+function stat(k, n) { if (GUEST) return; STATS[k] = (STATS[k] || 0) + (n === undefined ? 1 : n); seasonXp(k, n === undefined ? 1 : n); checkAchv(); }
 const localHuman = f => !!f && f.kind === 'human' && G.net !== 'guest';
 function statKo(v) {
+  if (GUEST) return;
   if (localHuman(v)) STATS.deaths++;
   const k = G.fighters[v.lastHit]; if (k && k !== v && localHuman(k)) { stat('kos'); charStat(k.ch.id).k++; }
 }
@@ -3832,11 +3834,13 @@ const statBall = f => { if (localHuman(f)) stat('balls'); };
 const statTech = (f, k) => { if (localHuman(f)) stat(k || 'techs'); };
 const charStat = id => STATS.byChar[id] = STATS.byChar[id] || { m:0, w:0, k:0 };
 function statMatchStart(cfg) {
+  if (GUEST) return;
   for (const f of G.fighters) if (localHuman(f) && !f.hidden) { STATS.used[f.ch.id] = (STATS.used[f.ch.id] || 0) + 1; charStat(f.ch.id).m++; }
   if (cfg.mode === 'host') stat('online'); else checkAchv();
   saveStats();
 }
 function statMatchEnd() {
+  if (GUEST) return;
   stat('matches'); if (G.horde) { saveStats(); return; }
   const w = G.fighters[G.winner];
   const won = G.teamMode && G.winTeam >= 0 ? G.fighters.some(f => localHuman(f) && f.team === G.winTeam) : localHuman(w);
@@ -4158,10 +4162,10 @@ function classicEnd(won) {
 // ================================================================ BOUTIQUE : démarre avec les 3 starters, achète les autres avec les pièces de l'Arcade
 const STARTER_IDS = ['0001', '0004', '0007'];
 const charPrice = ch => ch.pmd ? 1500 : 200 + (parseInt(ch.id, 10) % 5) * 150 + (ch.weight >= 120 ? 100 : 0);
-function famUnlocked(chId) { return STARTER_IDS.includes(chId) || !!(STATS.roster && STATS.roster[chId]) || !!(STATS.used && STATS.used[chId]); }
-function addWallet(n) { if (n > 0) { STATS.coins = (STATS.coins || 0) + Math.round(n); saveStats(); } }
-function addMastery(chId) { const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); if (M.char === chId) M.streak++; else { M.char = chId; M.streak = 1; } M.best = Math.max(M.best || 0, M.streak); }
-function breakMastery() { const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); M.streak = 0; }
+function famUnlocked(chId) { return GUEST || STARTER_IDS.includes(chId) || !!(STATS.roster && STATS.roster[chId]); }
+function addWallet(n) { if (GUEST) return; if (n > 0) { STATS.coins = (STATS.coins || 0) + Math.round(n); saveStats(); } }
+function addMastery(chId) { if (GUEST) return; const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); if (M.char === chId) M.streak++; else { M.char = chId; M.streak = 1; } M.best = Math.max(M.best || 0, M.streak); }
+function breakMastery() { if (GUEST) return; const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); M.streak = 0; }
 function showBuyChar(idx, fi) {
   const ch = CHARS[idx], price = charPrice(ch), coins = STATS.coins || 0, ok = coins >= price;
   show(false, h('div', { class:'box' }, h('div', { class:'title sm' }, '🔒 ' + ch.name),
@@ -4266,6 +4270,7 @@ let RANKED = null;
 const rankedDelta = (won, lvl) => won ? 8 + 4 * (lvl - 5) : -(8 + 4 * (9 - lvl));
 function rankedEnd(cfg, won) {
   const lvl = cfg.botLvl || 5, d = rankedDelta(won, lvl), before = STATS.elo || 1000;
+  if (GUEST) { endOverlay(won ? '🎯 Match classé gagné !' : '🎯 Match classé perdu…', 'Bot niveau ' + lvl + ' · mode invité : Elo, statistiques et classement ne sont pas enregistrés. Connectez-vous pour y figurer.', btn('Rejouer un match classé', netRankedFlow, 'big'), btn('Menu principal', showMenu)); return; }
   STATS.elo = Math.max(100, before + d);
   const mch = won && G.fighters[0] ? G.fighters[0].ch.id : null;
   if (mch) addMastery(mch); else breakMastery();
@@ -4311,6 +4316,17 @@ async function netRankedFlow() {
     conn.on('data', m => hostOnData(entry, parseMsg(m)));
     conn.on('close', () => hostConnClosed(entry));
   });
+}
+
+// ================================================================ ACCÈS EN LIGNE : se connecter, ou jouer en invité (tous les Pokémon, sans stats ni classement)
+function onlineGate(next) {
+  if (typeof ACC !== 'undefined' && ACC.token) { GUEST = false; next(); return; }
+  show(false, h('div', { class:'box' }, h('div', { class:'title sm' }, '🌐 Jouer en ligne'),
+    h('div', { class:'hint' }, 'Connectez-vous pour enregistrer vos statistiques, votre Elo et figurer au classement en ligne (matchs classés, salons, amis).'),
+    h('div', { class:'hint' }, 'Sans compte, vous pouvez jouer en invité : tous les Pokémon sont jouables, mais aucune statistique, aucun Elo et aucun classement ne seront enregistrés.'),
+    h('div', { class:'row' }, btn('← Retour', showMenu),
+      btn('🎮 Jouer en invité', () => { GUEST = true; toast('🎮 Mode invité : tous les Pokémon, sans stats ni classement'); next(); }, 'big'),
+      btn('☁️ Se connecter / créer un compte', () => showAccount(), 'big go'))));
 }
 // ================================================================ MUSIQUE PROCÉDURALE (un thème par décor, intensité dynamique)
 const MTHEMES = {
@@ -4988,8 +5004,7 @@ function showMenu() {
   G.scene = 'menu'; netClose();
   bmView('Menu principal', [
     { icon:'🏆', title:'SOLO', sub:'Arcade · Survie · Tournoi · Défi', color:'#e8452e', desc:'Arcade avec parcours et boutique, Survie par vagues, tournois contre le CPU et défi quotidien.', fn:() => bmGo(menuSolo) },
-    { icon:'🎮', title:'GROUPE', sub:'Versus local · Équipes', color:'#2b7be6', desc:'Jusqu\'à 4 joueurs sur le même écran, en chacun pour soi ou en équipes, avec des CPU si besoin.', fn:() => bmGo(menuGroup) },
-    { icon:'🌐', title:'EN LIGNE', sub:'Salons · Amis · Survie coop', color:'#22b36a', desc:'Jusqu\'à 8 joueurs : hébergez un salon, rejoignez un code, invitez vos amis ou jouez la Survie en coopération.', fn:() => bmGo(menuOnline) },
+    { icon:'🌐', title:'EN LIGNE', sub:'Classé · Salons · Amis', color:'#22b36a', desc:'Match classé (5 s puis bot ou joueur), hébergez un salon, rejoignez un code, invitez vos amis ou jouez la Survie en coopération.', fn:() => bmGo(() => onlineGate(menuOnline)) },
     { icon:'👤', title:'VESTIAIRE', sub:'Profil · Succès · Fusions', color:'#8a4bd6', desc:'Statistiques, succès, compte et sauvegarde, amis et atelier de fusion de Pokémon.', fn:() => bmGo(menuLocker) },
     { icon:'⚙️', title:'OPTIONS', sub:'Touches · Manette · Son', color:'#d79a1a', desc:'Commandes, manette, tactile, qualité, musique, plein écran et crédits.', fn:() => bmGo(menuOptions) },
     { icon:'🏆', title:'CLASSEMENT', sub:'Maîtrise · Elo en ligne', color:'#e8a41a', desc:'Classement par maîtrise Pokémon (victoires d\'affilée avec un seul Pokémon) et par Elo en ligne.', fn:() => bmGo(() => showLeaderboard()) },
@@ -4997,7 +5012,7 @@ function showMenu() {
 }
 function menuSolo() { bmView('Solo', [
   { icon:'🏆', title:'ARCADE', sub:'8 combats · route · boutique', color:'#e8452e', desc:'Enchaînez 8 combats en choisissant votre route (combat, élite, boutique, camp) et gagnez des pièces.', fn:() => bmGo(() => showSelect('arcade')) },
-  { icon:'🧟', title:'SURVIE', sub:'Vagues infinies · boss', color:'#c2362a', desc:'Résistez à des vagues d\'ennemis de plus en plus forts, un boss toutes les 10 vagues. Seul ou à deux.', fn:() => bmGo(() => showSelect('horde')) },
+  { icon:'🧟', title:'SURVIE', sub:'Vagues infinies · boss', color:'#c2362a', desc:'Résistez à des vagues d\'ennemis de plus en plus forts, un boss toutes les 10 vagues. En solo (la coopération se joue en ligne).', fn:() => bmGo(() => showSelect('horde')) },
   { icon:'🥇', title:'TOURNOI', sub:'4, 8 ou 16 participants', color:'#d79a1a', desc:'Un tableau à élimination directe contre des combattants CPU.', fn:() => bmGo(() => showSelect('tour')) },
   { icon:'🎓', title:'ENTRAÎNEMENT', sub:'Leçons guidées · hitboxes', color:'#22b36a', desc:'Un coach vous apprend les bases : déplacements, combos, boucliers, talents. Avec hitboxes, données de frames et cible réglable.', fn:() => bmGo(() => showSelect('train')) },
   { icon:'🎖️', title:'CLASSIC', sub:'6 combats · boss final', color:'#c2362a', desc:'Le mode Classic de Smash : enchaînez 6 combats puis un boss final, avec des objets.', fn:() => bmGo(() => showSelect('classic')) },
@@ -5012,7 +5027,8 @@ function menuGroup() { bmView('Groupe', [
   { icon:'🥇', title:'TOURNOI', sub:'Entre amis, sur un écran', color:'#d79a1a', desc:'Tournoi à 4 joueurs humains et CPU, chacun son tour au match.', fn:() => bmGo(() => showSelect('tour')) },
   BM_BACK(showMenu)]); }
 function menuOnline() { bmView('En ligne', [
-  { icon:'🎯', title:'MATCH CLASSÉ', sub:'5 s de recherche · sinon bot 5-9', color:'#e8a41a', desc:'Recherche un adversaire en ligne pendant 5 secondes. Sinon un bot de niveau 5 à 9 vous affronte : l\'Elo gagné ou perdu dépend de sa difficulté.', fn:() => netRankedFlow() },
+  ...(GUEST ? [{ icon:'🎮', title:'MODE INVITÉ', sub:'Tous les Pokémon · pas de stats ni classement', color:'#8a5a2a', desc:'Vous jouez en invité : tous les Pokémon sont jouables, mais aucune statistique, aucun Elo et aucun classement ne sont enregistrés. Cliquez ici pour vous connecter ou créer un compte.', fn:() => { GUEST = false; showAccount(); } }] : []),
+  { icon:'🎯', title:'MATCH CLASSÉ', sub:'5 s de recherche · sinon bot 5-9', color:'#e8a41a', desc:'Recherche un adversaire en ligne pendant 5 secondes. Sinon un bot de niveau 5 à 9 vous affronte : l\'Elo gagné ou perdu dépend de sa difficulté.', fn:() => onlineGate(netRankedFlow) },
   { icon:'🌐', title:'HÉBERGER', sub:'Créer un salon', color:'#22b36a', desc:'Créez un salon (code à 6 caractères) pour jusqu\'à 8 joueurs : combat, équipes, tournoi ou Survie.', fn:() => netHostFlow() },
   { icon:'🔑', title:'REJOINDRE', sub:'Saisir un code', color:'#1c9ac0', desc:'Entrez le code d\'un salon pour rejoindre vos amis.', fn:() => netJoinFlow() },
   { icon:'🌍', title:'SALONS PUBLICS', sub:'Parties ouvertes', color:'#2b7be6', desc:'Liste des salons publics (nécessite le serveur du jeu).', fn:() => bmGo(() => showPublicRooms()) },
@@ -6783,7 +6799,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 showTitle();
-window.__pb = { G, SET, HS, getS: () => S, MEGA_OF, MEGAS_OF_FAM, CANON_FORMS, SPECIAL_FORMS, megaEvolve, tryMega, NEW_STAGES, SEA, addXp, weeklyCheck, showSeason, trainTick, talentKey, TAL_ACT, archCmd, archIdOf, typeMult, bossTick, trainInit, RULES, spawnWave, FAVS, favSet, favDel, NEWDEX_SKIPPED, CHARS, CHAR_BY_ID, talentsOf, applyHit, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, lowfx: () => LOWFX, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, showEvents, EVENTS, startEvent, startClassic, classicEnd, startBossrush, bossrushEnd, startAllStars, allstarEnd, OBOSS, OBOSS_DEFS, showLeaderboard, showBuyChar, STARTER_IDS, famUnlocked, charPrice, netRankedFlow, rankedDelta, RANKED_WAIT, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };
+window.__pb = { G, SET, HS, getS: () => S, MEGA_OF, MEGAS_OF_FAM, CANON_FORMS, SPECIAL_FORMS, megaEvolve, tryMega, NEW_STAGES, SEA, addXp, weeklyCheck, showSeason, trainTick, talentKey, TAL_ACT, archCmd, archIdOf, typeMult, bossTick, trainInit, RULES, spawnWave, FAVS, favSet, favDel, NEWDEX_SKIPPED, CHARS, CHAR_BY_ID, talentsOf, applyHit, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, lowfx: () => LOWFX, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, showEvents, EVENTS, startEvent, startClassic, classicEnd, startBossrush, bossrushEnd, startAllStars, allstarEnd, OBOSS, OBOSS_DEFS, showLeaderboard, showBuyChar, STARTER_IDS, famUnlocked, charPrice, netRankedFlow, rankedDelta, RANKED_WAIT, onlineGate, menuOnline, isGuest: () => GUEST, setGuest: v => { GUEST = !!v; }, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };
 
 })();
 </script>
