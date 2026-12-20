@@ -52,13 +52,13 @@ function drawBrawlBg(t, dt) {
   const lst = MENU.parade.slice().sort((a, b) => a.lane - b.lane);
   for (const m of lst) {
     m.x += m.dir * m.v * md; if (m.x > 1.1) m.dir = -1; else if (m.x < -.1) m.dir = 1;
-    const sp = spriteObj[CHARS[m.ci].id], an = sp && pickAnim(sp, ['Walk', 'Hop', 'Idle']); const y = base - m.lane * h * .028, x = m.x * w;
+    const sp = spriteOf(CHARS[m.ci], false), an = sp && pickAnim(sp, ['Walk', 'Hop', 'Idle']); const y = base - m.lane * h * .028, x = m.x * w;
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y, 20 * sc / 2.6, 5, 0, 0, 7); ctx.fill();
     if (!an) continue;
     const n = an.durs.length, total = an.durs.reduce((a, b) => a + b, 0) / 60 || 1; let tt = ((t + m.ph) % total) * 60, acc = 0, fi = 0;
     for (let i = 0; i < n; i++) { acc += an.durs[i]; if (tt < acc) { fi = i; break; } }
     const row = m.dir > 0 ? 2 : 6, an2 = an.anch && an.anch[row] && an.anch[row][fi], ok2 = an2 && an2.y > an.fh * .35, ax = ok2 ? an2.x : an.fw / 2, ay = ok2 ? an2.y : an.fh - 6;
-    ctx.imageSmoothingEnabled = false; ctx.globalAlpha = .95;
+    ctx.imageSmoothingEnabled = !an.smooth; ctx.globalAlpha = .95;
     ctx.drawImage(an.img, fi * an.fw, row * an.fh, an.fw, an.fh, Math.round(x - ax * sc), Math.round(y - ay * sc), an.fw * sc, an.fh * sc); ctx.globalAlpha = 1;
   }
   // vignette

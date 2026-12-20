@@ -15,6 +15,15 @@ addEventListener('resize', fit); fit();
 
 const portraitImgs = {};
 function getPortrait(ch, shiny) {
+  if (ch.art) {                                       // fusion légendaire : illustration officielle
+    const key = 'art' + ch.art; let im = portraitImgs[key];
+    if (!im) {
+      im = new Image(); im.crossOrigin = 'anonymous'; im.__smooth = true;
+      im.onerror = function () { if (!this.__fb) { this.__fb = true; this.__smooth = false; this.src = BASE + 'portrait/' + (ch.custom ? ch.custom.head : ch.id) + '/Normal.png'; } };
+      im.src = artURL(ch); portraitImgs[key] = im;
+    }
+    return im.complete && im.naturalWidth > 0 ? im : null;
+  }
   const id = ch.custom ? ch.custom.head : (ch.mega ? ch.baseId : ch.id), key = id + (shiny ? '*' : '');
   let im = portraitImgs[key];
   if (!im) {
@@ -25,8 +34,9 @@ function getPortrait(ch, shiny) {
   return im.complete && im.naturalWidth > 0 ? im : null;
 }
 function drawPortrait(im, x, y, s) {
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = !!im.__smooth;
   if (im.__hue && ctx.filter !== undefined) { ctx.filter = 'hue-rotate(' + im.__hue + 'deg) saturate(1.2)'; ctx.drawImage(im, x, y, s, s); ctx.filter = 'none'; } else ctx.drawImage(im, x, y, s, s);
+  ctx.imageSmoothingEnabled = false;
 }
 function pickAnim(sp, names) { if (!sp) return null; for (const n of names) if (sp.anims[n]) return sp.anims[n]; return null; }
 function animFor(f) {

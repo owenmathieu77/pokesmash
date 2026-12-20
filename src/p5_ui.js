@@ -66,7 +66,7 @@ function showHelp() {
       h('div', { class:'talents' }, Object.keys(TAL).map(k => h('div', { class:'tal' }, h('b', null, TAL[k].icon + ' ' + TAL[k].name + ' : '), TAL[k].desc))),
       h('p', null, h('b', null, 'Échap : '), 'pause (local). M : son on/off.'),
       h('p', null, h('b', null, 'En ligne : '), 'l\'hôte voit un code à 6 caractères, l\'invité le saisit. Connexion directe (WebRTC) via un serveur PeerJS public ; peut échouer sur certains réseaux (pare-feu stricts, certains réseaux d\'entreprise).'),
-      h('p', null, h('b', null, 'Crédits : '), 'jeu fait par Mathieu Owen ; sprites de la communauté PMDCollab (sprites.pmdcollab.org, dépôt github.com/PMDCollab/SpriteCollab), licence CC BY-NC 4.0, usage non commercial avec attribution. La liste des artistes se trouve dans le dépôt. Pokémon © Nintendo / Game Freak / Creatures Inc.')),
+      h('p', null, h('b', null, 'Crédits : '), 'jeu fait par Mathieu Owen ; sprites de la communauté PMDCollab (sprites.pmdcollab.org, dépôt github.com/PMDCollab/SpriteCollab), licence CC BY-NC 4.0, usage non commercial avec attribution. La liste des artistes se trouve dans le dépôt. Illustrations officielles des fusions légendaires : dépôt PokeAPI/sprites (github.com/PokeAPI/sprites). Pokémon © Nintendo / Game Freak / Creatures Inc.')),
     btn('← Retour', showMenu));
 }
 
@@ -74,6 +74,14 @@ function showHelp() {
 // ---------------------------------------------------------------- PORTRAITS, FORMES, ÉVOLUTIONS
 function portraitEl(ch, shiny, cls) {
   const id = ch.custom ? ch.custom.head : (ch.mega ? ch.baseId : ch.id);
+  if (ch.art) {                                         // fusion légendaire : illustration officielle
+    const img = h('img', { class:(cls ? cls + ' ' : '') + 'art', alt:'', loading:'lazy', decoding:'async', src:artURL(ch), style:shiny ? 'filter:hue-rotate(' + shinyHue(ch) + 'deg) saturate(1.2)' : '' });
+    img.onerror = function () {
+      if (!this.__fb) { this.__fb = true; this.classList.remove('art'); this.style.filter = ''; this.src = BASE + 'portrait/' + id + '/Normal.png'; }
+      else this.style.visibility = 'hidden';
+    };
+    return img;
+  }
   const img = h('img', { class:cls || '', alt:'', loading:'lazy', decoding:'async', src:BASE + 'portrait/' + id + (shiny ? '/0000/0001' : '') + '/Normal.png' });
   img.onerror = function () {
     if (shiny && !this.__fb) { this.__fb = true; this.style.filter = 'hue-rotate(' + shinyHue(ch) + 'deg) saturate(1.2)'; this.src = BASE + 'portrait/' + id + '/Normal.png'; }

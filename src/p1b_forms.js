@@ -99,20 +99,21 @@ const MEGAS_OF_FAM = {};            // famille → [index des formes méga]
   }
 })();
 
-// Fusions légendaires officielles (Kyurem, Necrozma, Calyrex…) : jouables directement, comme les fusions créées à la main.
-// Format : id, nom, tête, corps, queue, type, taille, style, [spéciaux], ultime signature
+// Fusions légendaires officielles (Kyurem, Necrozma, Calyrex…) : jouables directement, avec leur vraie illustration officielle
+// (PokeAPI/sprites, n° art). head/body/tail servent seulement pour la famille et les talents.
+// Format : id, nom, tête, corps, queue, type, taille, style, [spéciaux], ultime signature, art
 const FUSION_DEFS = [
-  { id:'fu646b', name:'Kyurem Blanc', head:'0646', body:'0643', tail:'0643', type:'Dragon', size:'XL', style:'heavy', kit:['beam','dash','burst','boost'],
+  { id:'fu646b', art:10023, name:'Kyurem Blanc', head:'0646', body:'0643', tail:'0643', type:'Dragon', size:'XL', style:'heavy', kit:['beam','dash','burst','boost'],
     sig:{ name:'Fureur Glaciale', color:'#bfe8ff', dur:3.6, parts:[{ e:'rain', at:0, rock:false }, { e:'blast', at:1.2, len:1400, hh:210 }] } },
-  { id:'fu646n', name:'Kyurem Noir', head:'0646', body:'0644', tail:'0644', type:'Dragon', size:'XL', style:'heavy', kit:['beam','tackle','burst','quake'],
+  { id:'fu646n', art:10022, name:'Kyurem Noir', head:'0646', body:'0644', tail:'0644', type:'Dragon', size:'XL', style:'heavy', kit:['beam','tackle','burst','quake'],
     sig:{ name:'Éclair Croisé', color:'#ffe84a', dur:3.6, parts:[{ e:'strike', at:0 }, { e:'blast', at:1.1, len:1500, hh:200 }] } },
-  { id:'fu800s', name:'Necrozma Crinière du Soleil', head:'0800', body:'0791', tail:'0791', type:'Psy', size:'XL', style:'reach', kit:['orb','slash','burst','reflect'],
+  { id:'fu800s', art:10155, name:'Necrozma Crinière du Soleil', head:'0800', body:'0791', tail:'0791', type:'Psy', size:'XL', style:'reach', kit:['orb','slash','burst','reflect'],
     sig:{ name:'Éclipse Solaire', color:'#ffd05a', dur:3.7, parts:[{ e:'nova', at:0, n:3, gap:.5, r1:620 }, { e:'blast', at:1.5, len:1400, hh:200 }] } },
-  { id:'fu800l', name:'Necrozma Ailes de la Lune', head:'0800', body:'0792', tail:'0792', type:'Psy', size:'XL', style:'reach', kit:['homing','slash','warp','reflect'],
+  { id:'fu800l', art:10156, name:'Necrozma Ailes de la Lune', head:'0800', body:'0792', tail:'0792', type:'Psy', size:'XL', style:'reach', kit:['homing','slash','warp','reflect'],
     sig:{ name:'Éclipse Lunaire', color:'#b0a0ff', dur:3.7, parts:[{ e:'swarm', at:0 }, { e:'rain', at:1.1, rock:false }] } },
-  { id:'fu898f', name:"Calyrex Cavalier d'Effroi", head:'0898', body:'0897', tail:'0897', type:'Spectre', size:'XL', style:'fast', kit:['homing','dash','teleport','boost'],
+  { id:'fu898f', art:10194, name:"Calyrex Cavalier d'Effroi", head:'0898', body:'0897', tail:'0897', type:'Spectre', size:'XL', style:'fast', kit:['homing','dash','teleport','boost'],
     sig:{ name:'Cavalcade des Ombres', color:'#9a5ae0', dur:3.5, dark:true, parts:[{ e:'swarm', at:0 }, { e:'sweep', at:1.2 }] } },
-  { id:'fu898i', name:'Calyrex Cavalier Glaciaire', head:'0898', body:'0896', tail:'0896', type:'Glace', size:'XL', style:'heavy', kit:['spread','tackle','rocket','quake'],
+  { id:'fu898i', art:10193, name:'Calyrex Cavalier Glaciaire', head:'0898', body:'0896', tail:'0896', type:'Glace', size:'XL', style:'heavy', kit:['spread','tackle','rocket','quake'],
     sig:{ name:'Cavalcade de Givre', color:'#9fe8ff', dur:3.5, parts:[{ e:'rain', at:0, rock:false }, { e:'quake', at:1.2 }] } },
 ];
 const CANON_FORMS = [];
@@ -123,7 +124,7 @@ const CANON_FORMS = [];
     const col = shade(TYPE_COL[f.type] || '#cccccc', .05);
     const row = [f.id, f.name, col, f.size, f.style].concat(f.kit);
     const ch = buildChar(row, CHARS.length);
-    ch.custom = { head:f.head, body:f.body, tail:f.tail }; ch.canon = true;
+    ch.custom = { head:f.head, body:f.body, tail:f.tail }; ch.canon = true; ch.art = f.art;
     CHARS.push(ch); CHAR_BY_ID[f.id] = ch.idx; CANON_FORMS.push(ch.idx);
     TYPE_OF[f.id] = f.type; SIG_ULT[f.id] = f.sig;
   }
