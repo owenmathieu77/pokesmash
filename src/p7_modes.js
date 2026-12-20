@@ -1,5 +1,6 @@
 // ================================================================ STATISTIQUES, SUCCÈS ET PROFIL
 const STATS_KEY = 'pokesmash.stats';
+let GUEST = false;                    // mode invité : tous les Pokémon, mais aucune stat, Elo ni classement enregistré
 function loadStats() {
   const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, techs:0, parries:0, classic:0, bossrush:0, allstar:0, coins:0, elo:1000, roster:{}, mastery:{ char:null, streak:0, best:0 }, used:{}, byChar:{}, achv:{} };
   try { Object.assign(d, JSON.parse(localStorage.getItem(STATS_KEY) || '{}')); } catch (e) { /* stockage indisponible */ }
@@ -48,9 +49,10 @@ function checkAchv() {
   for (const a of ACHV) if (!STATS.achv[a.id] && a.test(STATS)) { STATS.achv[a.id] = Date.now(); toast('🏆 Succès débloqué : ' + a.icon + ' ' + a.name); sfx('item'); saveStats(); addXp(40); }
   weeklyCheck();
 }
-function stat(k, n) { STATS[k] = (STATS[k] || 0) + (n === undefined ? 1 : n); seasonXp(k, n === undefined ? 1 : n); checkAchv(); }
+function stat(k, n) { if (GUEST) return; STATS[k] = (STATS[k] || 0) + (n === undefined ? 1 : n); seasonXp(k, n === undefined ? 1 : n); checkAchv(); }
 const localHuman = f => !!f && f.kind === 'human' && G.net !== 'guest';
 function statKo(v) {
+  if (GUEST) return;
   if (localHuman(v)) STATS.deaths++;
   const k = G.fighters[v.lastHit]; if (k && k !== v && localHuman(k)) { stat('kos'); charStat(k.ch.id).k++; }
 }
@@ -61,11 +63,13 @@ const statBall = f => { if (localHuman(f)) stat('balls'); };
 const statTech = (f, k) => { if (localHuman(f)) stat(k || 'techs'); };
 const charStat = id => STATS.byChar[id] = STATS.byChar[id] || { m:0, w:0, k:0 };
 function statMatchStart(cfg) {
+  if (GUEST) return;
   for (const f of G.fighters) if (localHuman(f) && !f.hidden) { STATS.used[f.ch.id] = (STATS.used[f.ch.id] || 0) + 1; charStat(f.ch.id).m++; }
   if (cfg.mode === 'host') stat('online'); else checkAchv();
   saveStats();
 }
 function statMatchEnd() {
+  if (GUEST) return;
   stat('matches'); if (G.horde) { saveStats(); return; }
   const w = G.fighters[G.winner];
   const won = G.teamMode && G.winTeam >= 0 ? G.fighters.some(f => localHuman(f) && f.team === G.winTeam) : localHuman(w);
@@ -387,10 +391,10 @@ function classicEnd(won) {
 // ================================================================ BOUTIQUE : démarre avec les 3 starters, achète les autres avec les pièces de l'Arcade
 const STARTER_IDS = ['0001', '0004', '0007'];
 const charPrice = ch => ch.pmd ? 1500 : 200 + (parseInt(ch.id, 10) % 5) * 150 + (ch.weight >= 120 ? 100 : 0);
-function famUnlocked(chId) { return STARTER_IDS.includes(chId) || !!(STATS.roster && STATS.roster[chId]) || !!(STATS.used && STATS.used[chId]); }
-function addWallet(n) { if (n > 0) { STATS.coins = (STATS.coins || 0) + Math.round(n); saveStats(); } }
-function addMastery(chId) { const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); if (M.char === chId) M.streak++; else { M.char = chId; M.streak = 1; } M.best = Math.max(M.best || 0, M.streak); }
-function breakMastery() { const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); M.streak = 0; }
+function famUnlocked(chId) { return GUEST || STARTER_IDS.includes(chId) || !!(STATS.roster && STATS.roster[chId]); }
+function addWallet(n) { if (GUEST) return; if (n > 0) { STATS.coins = (STATS.coins || 0) + Math.round(n); saveStats(); } }
+function addMastery(chId) { if (GUEST) return; const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); if (M.char === chId) M.streak++; else { M.char = chId; M.streak = 1; } M.best = Math.max(M.best || 0, M.streak); }
+function breakMastery() { if (GUEST) return; const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); M.streak = 0; }
 function showBuyChar(idx, fi) {
   const ch = CHARS[idx], price = charPrice(ch), coins = STATS.coins || 0, ok = coins >= price;
   show(false, h('div', { class:'box' }, h('div', { class:'title sm' }, '🔒 ' + ch.name),
@@ -495,6 +499,7 @@ let RANKED = null;
 const rankedDelta = (won, lvl) => won ? 8 + 4 * (lvl - 5) : -(8 + 4 * (9 - lvl));
 function rankedEnd(cfg, won) {
   const lvl = cfg.botLvl || 5, d = rankedDelta(won, lvl), before = STATS.elo || 1000;
+  if (GUEST) { endOverlay(won ? '🎯 Match classé gagné !' : '🎯 Match classé perdu…', 'Bot niveau ' + lvl + ' · mode invité : Elo, statistiques et classement ne sont pas enregistrés. Connectez-vous pour y figurer.', btn('Rejouer un match classé', netRankedFlow, 'big'), btn('Menu principal', showMenu)); return; }
   STATS.elo = Math.max(100, before + d);
   const mch = won && G.fighters[0] ? G.fighters[0].ch.id : null;
   if (mch) addMastery(mch); else breakMastery();
@@ -540,4 +545,15 @@ async function netRankedFlow() {
     conn.on('data', m => hostOnData(entry, parseMsg(m)));
     conn.on('close', () => hostConnClosed(entry));
   });
+}
+
+// ================================================================ ACCÈS EN LIGNE : se connecter, ou jouer en invité (tous les Pokémon, sans stats ni classement)
+function onlineGate(next) {
+  if (typeof ACC !== 'undefined' && ACC.token) { GUEST = false; next(); return; }
+  show(false, h('div', { class:'box' }, h('div', { class:'title sm' }, '🌐 Jouer en ligne'),
+    h('div', { class:'hint' }, 'Connectez-vous pour enregistrer vos statistiques, votre Elo et figurer au classement en ligne (matchs classés, salons, amis).'),
+    h('div', { class:'hint' }, 'Sans compte, vous pouvez jouer en invité : tous les Pokémon sont jouables, mais aucune statistique, aucun Elo et aucun classement ne seront enregistrés.'),
+    h('div', { class:'row' }, btn('← Retour', showMenu),
+      btn('🎮 Jouer en invité', () => { GUEST = true; toast('🎮 Mode invité : tous les Pokémon, sans stats ni classement'); next(); }, 'big'),
+      btn('☁️ Se connecter / créer un compte', () => showAccount(), 'big go'))));
 }

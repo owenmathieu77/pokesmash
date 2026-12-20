@@ -107,8 +107,7 @@ function showMenu() {
   G.scene = 'menu'; netClose();
   bmView('Menu principal', [
     { icon:'🏆', title:'SOLO', sub:'Arcade · Survie · Tournoi · Défi', color:'#e8452e', desc:'Arcade avec parcours et boutique, Survie par vagues, tournois contre le CPU et défi quotidien.', fn:() => bmGo(menuSolo) },
-    { icon:'🎮', title:'GROUPE', sub:'Versus local · Équipes', color:'#2b7be6', desc:'Jusqu\'à 4 joueurs sur le même écran, en chacun pour soi ou en équipes, avec des CPU si besoin.', fn:() => bmGo(menuGroup) },
-    { icon:'🌐', title:'EN LIGNE', sub:'Salons · Amis · Survie coop', color:'#22b36a', desc:'Jusqu\'à 8 joueurs : hébergez un salon, rejoignez un code, invitez vos amis ou jouez la Survie en coopération.', fn:() => bmGo(menuOnline) },
+    { icon:'🌐', title:'EN LIGNE', sub:'Classé · Salons · Amis', color:'#22b36a', desc:'Match classé (5 s puis bot ou joueur), hébergez un salon, rejoignez un code, invitez vos amis ou jouez la Survie en coopération.', fn:() => bmGo(() => onlineGate(menuOnline)) },
     { icon:'👤', title:'VESTIAIRE', sub:'Profil · Succès · Fusions', color:'#8a4bd6', desc:'Statistiques, succès, compte et sauvegarde, amis et atelier de fusion de Pokémon.', fn:() => bmGo(menuLocker) },
     { icon:'⚙️', title:'OPTIONS', sub:'Touches · Manette · Son', color:'#d79a1a', desc:'Commandes, manette, tactile, qualité, musique, plein écran et crédits.', fn:() => bmGo(menuOptions) },
     { icon:'🏆', title:'CLASSEMENT', sub:'Maîtrise · Elo en ligne', color:'#e8a41a', desc:'Classement par maîtrise Pokémon (victoires d\'affilée avec un seul Pokémon) et par Elo en ligne.', fn:() => bmGo(() => showLeaderboard()) },
@@ -116,7 +115,7 @@ function showMenu() {
 }
 function menuSolo() { bmView('Solo', [
   { icon:'🏆', title:'ARCADE', sub:'8 combats · route · boutique', color:'#e8452e', desc:'Enchaînez 8 combats en choisissant votre route (combat, élite, boutique, camp) et gagnez des pièces.', fn:() => bmGo(() => showSelect('arcade')) },
-  { icon:'🧟', title:'SURVIE', sub:'Vagues infinies · boss', color:'#c2362a', desc:'Résistez à des vagues d\'ennemis de plus en plus forts, un boss toutes les 10 vagues. Seul ou à deux.', fn:() => bmGo(() => showSelect('horde')) },
+  { icon:'🧟', title:'SURVIE', sub:'Vagues infinies · boss', color:'#c2362a', desc:'Résistez à des vagues d\'ennemis de plus en plus forts, un boss toutes les 10 vagues. En solo (la coopération se joue en ligne).', fn:() => bmGo(() => showSelect('horde')) },
   { icon:'🥇', title:'TOURNOI', sub:'4, 8 ou 16 participants', color:'#d79a1a', desc:'Un tableau à élimination directe contre des combattants CPU.', fn:() => bmGo(() => showSelect('tour')) },
   { icon:'🎓', title:'ENTRAÎNEMENT', sub:'Leçons guidées · hitboxes', color:'#22b36a', desc:'Un coach vous apprend les bases : déplacements, combos, boucliers, talents. Avec hitboxes, données de frames et cible réglable.', fn:() => bmGo(() => showSelect('train')) },
   { icon:'🎖️', title:'CLASSIC', sub:'6 combats · boss final', color:'#c2362a', desc:'Le mode Classic de Smash : enchaînez 6 combats puis un boss final, avec des objets.', fn:() => bmGo(() => showSelect('classic')) },
@@ -131,7 +130,8 @@ function menuGroup() { bmView('Groupe', [
   { icon:'🥇', title:'TOURNOI', sub:'Entre amis, sur un écran', color:'#d79a1a', desc:'Tournoi à 4 joueurs humains et CPU, chacun son tour au match.', fn:() => bmGo(() => showSelect('tour')) },
   BM_BACK(showMenu)]); }
 function menuOnline() { bmView('En ligne', [
-  { icon:'🎯', title:'MATCH CLASSÉ', sub:'5 s de recherche · sinon bot 5-9', color:'#e8a41a', desc:'Recherche un adversaire en ligne pendant 5 secondes. Sinon un bot de niveau 5 à 9 vous affronte : l\'Elo gagné ou perdu dépend de sa difficulté.', fn:() => netRankedFlow() },
+  ...(GUEST ? [{ icon:'🎮', title:'MODE INVITÉ', sub:'Tous les Pokémon · pas de stats ni classement', color:'#8a5a2a', desc:'Vous jouez en invité : tous les Pokémon sont jouables, mais aucune statistique, aucun Elo et aucun classement ne sont enregistrés. Cliquez ici pour vous connecter ou créer un compte.', fn:() => { GUEST = false; showAccount(); } }] : []),
+  { icon:'🎯', title:'MATCH CLASSÉ', sub:'5 s de recherche · sinon bot 5-9', color:'#e8a41a', desc:'Recherche un adversaire en ligne pendant 5 secondes. Sinon un bot de niveau 5 à 9 vous affronte : l\'Elo gagné ou perdu dépend de sa difficulté.', fn:() => onlineGate(netRankedFlow) },
   { icon:'🌐', title:'HÉBERGER', sub:'Créer un salon', color:'#22b36a', desc:'Créez un salon (code à 6 caractères) pour jusqu\'à 8 joueurs : combat, équipes, tournoi ou Survie.', fn:() => netHostFlow() },
   { icon:'🔑', title:'REJOINDRE', sub:'Saisir un code', color:'#1c9ac0', desc:'Entrez le code d\'un salon pour rejoindre vos amis.', fn:() => netJoinFlow() },
   { icon:'🌍', title:'SALONS PUBLICS', sub:'Parties ouvertes', color:'#2b7be6', desc:'Liste des salons publics (nécessite le serveur du jeu).', fn:() => bmGo(() => showPublicRooms()) },
