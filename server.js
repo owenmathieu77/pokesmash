@@ -128,7 +128,7 @@ async function api(req, res, url) {
     if (pass.length < 6 || pass.length > 64) return send(res, 400, { error:'Mot de passe : 6 à 64 caractères.' });
     const key = name.toLowerCase(); if (db.users[key]) return send(res, 409, { error:'Ce pseudo existe déjà.' });
     const salt = crypto.randomBytes(16).toString('hex'), hash = (await scrypt(pass, salt, 32)).toString('hex');
-    db.users[key] = { name, salt, hash, created:now(), save:null, saveTs:0, friends:[], reqIn:[], reqOut:[], lastSeen:now() };
+    db.users[key] = { name, salt, hash, created:now(), save:null, saveTs:0, friends:[], reqIn:[], reqOut:[], lastSeen:now(), elo:1000, mastery:null };
     markDirty(); return send(res, 200, { token:newSession(key), user:name, save:null, saveTs:0 });
   }
   if (p === '/api/login' && m === 'POST') {
@@ -138,6 +138,12 @@ async function api(req, res, url) {
     const h = (await scrypt(String(b.pass || ''), u.salt, 32)).toString('hex');
     if (!crypto.timingSafeEqual(Buffer.from(h), Buffer.from(u.hash))) return send(res, 401, { error:'Pseudo ou mot de passe incorrect.' });
     return send(res, 200, { token:newSession(key), user:u.name, save:u.save, saveTs:u.saveTs });
+  }
+  if (p === '/api/leaderboard' && m === 'GET') {
+    const us = Object.keys(db.users).map(k => db.users[k]);
+    return send(res, 200, {
+      elo:us.map(u => ({ user:u.name, elo:u.elo || 1000 })).sort((a2, b2) => b2.elo - a2.elo).slice(0, 20),
+      mastery:us.filter(u => u.mastery && u.mastery.best > 0).map(u => ({ user:u.name, char:u.mastery.char, best:u.mastery.best })).sort((a2, b2) => b2.best - a2.best).slice(0, 20) });
   }
   const a = auth(req);
   if (p === '/api/logout' && m === 'POST') { const h = req.headers.authorization || ''; delete db.sessions[sha(h.slice(7))]; markDirty(); return send(res, 200, { ok:true }); }
@@ -150,6 +156,13 @@ async function api(req, res, url) {
     user.save = b.save; user.saveTs = now(); markDirty(); return send(res, 200, { ok:true, ts:user.saveTs });
   }
   if (p === '/api/save' && m === 'GET') return send(res, 200, { save:user.save, ts:user.saveTs });
+  if (p === '/api/profile-stats' && m === 'POST') {                     // Elo et maîtrise après un combat en ligne
+    const b = await readBody(req, 2000), d = Math.max(-40, Math.min(40, parseInt(b.eloDelta, 10) || 0));
+    user.elo = Math.max(100, (user.elo || 1000) + d);
+    const ms = b.mastery;
+    if (ms && typeof ms === 'object' && ms.char && Number.isFinite(ms.best)) { const best = Math.max(0, Math.min(9999, Math.floor(ms.best))); if (!user.mastery || best > (user.mastery.best || 0)) user.mastery = { char:String(ms.char).slice(0, 16), best }; }
+    markDirty(); return send(res, 200, { ok:true, elo:user.elo, mastery:user.mastery || null });
+  }
 
   // ----- amis
   if (p === '/api/friends' && m === 'GET') {
