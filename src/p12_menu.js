@@ -143,7 +143,7 @@ function menuGroup() { bmView('Groupe', [
   BM_BACK(showMenu)]); }
 function menuOnline() { bmView('En ligne', [
   ...(GUEST ? [{ icon:'🎮', title:'MODE INVITÉ', sub:'Tous les Pokémon · pas de stats ni classement', color:'#8a5a2a', desc:'Vous jouez en invité : tous les Pokémon sont jouables, mais aucune statistique, aucun Elo et aucun classement ne sont enregistrés. Cliquez ici pour vous connecter ou créer un compte.', fn:() => { GUEST = false; showAccount(); } }] : []),
-  { icon:'🎯', title:'MATCH CLASSÉ', sub:'5 s de recherche · sinon bot 5-9', color:'#e8a41a', desc:'Recherche un adversaire en ligne pendant 5 secondes. Sinon un bot de niveau 5 à 9 vous affronte : l\'Elo gagné ou perdu dépend de sa difficulté.', fn:() => onlineGate(netRankedFlow) },
+  { icon:'🎯', title:'MATCH CLASSÉ', sub:'Choisissez votre Pokémon · recherche 5 s', color:'#e8a41a', desc:'Choisissez d\'abord votre combattant, puis cherchez un adversaire en ligne pendant 5 secondes. Sinon un bot de niveau 5 à 9 vous affronte : l\'Elo gagné ou perdu dépend de sa difficulté.', fn:() => onlineGate(netRankedFlow) },
   { icon:'🌐', title:'HÉBERGER', sub:'Créer un salon', color:'#22b36a', desc:'Créez un salon (code à 6 caractères) pour jusqu\'à 8 joueurs : combat, équipes, tournoi ou Survie.', fn:() => netHostFlow() },
   { icon:'🔑', title:'REJOINDRE', sub:'Saisir un code', color:'#1c9ac0', desc:'Entrez le code d\'un salon pour rejoindre vos amis.', fn:() => netJoinFlow() },
   { icon:'🌍', title:'SALONS PUBLICS', sub:'Parties ouvertes', color:'#2b7be6', desc:'Liste des salons publics (nécessite le serveur du jeu).', fn:() => bmGo(() => showPublicRooms()) },

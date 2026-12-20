@@ -200,8 +200,8 @@ let S = null;
 function newSelect(mode) {
   const base = { rule:'normal', mode, stage:-1, stocks:SET.game.stocks, active:0, diff:'normal', q:'', teams:false, ff:false };
   const PK = CHAR_BY_ID['0025'], ST = CHAR_BY_ID['0001'];
-  const solo = mode === 'arcade' || mode === 'classic' || mode === 'allstar' || mode === 'bossrush';
-  if (solo) base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }];
+  const solo = mode === 'arcade' || mode === 'classic' || mode === 'allstar' || mode === 'bossrush' || mode === 'ranked';
+  if (solo) base.slots = [{ kind:'human', char: mode === 'ranked' ? BEST_CHAR() : ST, shiny:false, team:0 }];
   else if (mode === 'versus') base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }, { kind:'cpu', lvl:SET.game.cpu, char:CHAR_BY_ID['0006'], shiny:false, team:1 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0448'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0094'], shiny:false, team:1 }];
   else if (mode === 'train') base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }, { kind:'cpu', lvl:3, char:CHAR_BY_ID['0143'], shiny:false, team:1 }, { kind:'off', char:PK, shiny:false, team:0 }, { kind:'off', char:PK, shiny:false, team:0 }];
   else if (mode === 'horde') base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }, { kind:'off', char:CHAR_BY_ID['0448'], shiny:false, team:0 }];
@@ -217,7 +217,7 @@ function showSelect(mode) {
   handsBefore(mode);
   if (mode) { S = newSelect(mode); G.scene = 'menu'; }
   const m = S.mode;
-  const titles = { allstar:'All-Stars — choisissez votre combattant', bossrush:'Boss Rush — choisissez votre combattant', classic:'Classic — choisissez votre combattant', train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
+  const titles = { allstar:'All-Stars — choisissez votre combattant', bossrush:'Boss Rush — choisissez votre combattant', classic:'Classic — choisissez votre combattant', train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', ranked:'Match classé — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
   const roster = h('div', { class:'grid' });
   const norm = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const fillGrid = () => {
@@ -265,7 +265,7 @@ function showSelect(mode) {
   const favBtn = h('button', { class:'btn small' + (S.favOnly ? ' go' : ''), onclick() { S.favOnly = !S.favOnly; this.classList.toggle('go', S.favOnly); fillGrid(); } }, '★ Favoris seulement');
 
   const cards = S.slots.map((s, i) => {
-    if (((m === 'arcade' || m === 'classic' || m === 'allstar' || m === 'bossrush') && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
+    if (((m === 'arcade' || m === 'classic' || m === 'allstar' || m === 'bossrush' || m === 'ranked') && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
     const ch = s.char >= 0 ? CHARS[s.char] : null;
     const online = m === 'host' || m === 'guest';
     const label = s.kind === 'off' ? (online ? 'Libre' : 'Désactivé') : s.kind === 'remote' ? (i === 0 ? 'Hôte' : 'Joueur en ligne') : s.kind === 'cpu' ? 'CPU' : (m === 'guest' ? 'Vous' : (m === 'host' ? 'Vous (hôte)' : 'Humain'));
@@ -287,7 +287,7 @@ function showSelect(mode) {
   if (m === 'guest') stageSel.setAttribute('disabled', 'disabled');
   const stockSel = h('select', { onchange() { S.stocks = parseInt(this.value, 10); if (S.mode === 'host') lobbySend(); } },
     ...[1, 2, 3, 4, 5].map(n => h('option', Object.assign({ value:n }, S.stocks === n ? { selected:'selected' } : {}), 'Vies : ' + n)));
-  if (m === 'guest' || m === 'arcade' || m === 'classic' || m === 'allstar' || m === 'bossrush') stockSel.setAttribute('disabled', 'disabled');
+  if (m === 'guest' || m === 'arcade' || m === 'classic' || m === 'allstar' || m === 'bossrush' || m === 'ranked') stockSel.setAttribute('disabled', 'disabled');
   const diffSel = (m === 'arcade' || m === 'horde' || (m === 'host' && S.horde)) ? h('select', { onchange() { S.diff = this.value; if (m === 'host') lobbySend(); } },
     ...[['easy', 'Facile'], ['normal', 'Normal'], ['hard', 'Difficile']].map(([v, n]) => h('option', Object.assign({ value:v }, S.diff === v ? { selected:'selected' } : {}), 'Difficulté : ' + n))) : null;
 
@@ -306,6 +306,7 @@ function showSelect(mode) {
   let startLabel = 'Combattre !', startFn = startFromSelect;
   if (m === 'host') { const act = S.slots.filter(x => x.kind !== 'off').length; startLabel = S.horde ? (act >= 1 ? 'Lancer la Survie (' + act + ' joueur' + (act > 1 ? 's' : '') + ')' : 'En attente de joueurs…') : (act >= 2 ? 'Lancer (' + act + ' combattants)' : 'En attente de joueurs…'); }
   if (m === 'guest') { startLabel = 'En attente de l\'hôte…'; startFn = () => {}; }
+  if (m === 'ranked') { startLabel = '🔍 Lancer la recherche'; startFn = startRankedFromSelect; }
   const code = (m === 'host' && NET.code) ? h('div', { class:'code' }, 'Code du salon (' + onlineCount() + '/8 joueurs) : ', h('b', null, NET.code), ' ', h('button', { class:'btn small', onclick() { try { navigator.clipboard.writeText(NET.code); } catch (e) { /* presse-papiers indisponible */ } } }, 'Copier')) : null;
 
   roster.className = 'grid sel-grid';
@@ -328,6 +329,11 @@ function pickChar(i, shiny, lock) {
   showSelect();
 }
 
+function startRankedFromSelect() {
+  ensureAudio();
+  const s = S.slots[0];
+  netRankedFlow({ char:s.char >= 0 ? s.char : BEST_CHAR(), shiny:!!s.shiny, lock:!!s.lock });
+}
 function startFromSelect() {
   ensureAudio();
   const m = S.mode;

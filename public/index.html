@@ -3419,8 +3419,8 @@ let S = null;
 function newSelect(mode) {
   const base = { rule:'normal', mode, stage:-1, stocks:SET.game.stocks, active:0, diff:'normal', q:'', teams:false, ff:false };
   const PK = CHAR_BY_ID['0025'], ST = CHAR_BY_ID['0001'];
-  const solo = mode === 'arcade' || mode === 'classic' || mode === 'allstar' || mode === 'bossrush';
-  if (solo) base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }];
+  const solo = mode === 'arcade' || mode === 'classic' || mode === 'allstar' || mode === 'bossrush' || mode === 'ranked';
+  if (solo) base.slots = [{ kind:'human', char: mode === 'ranked' ? BEST_CHAR() : ST, shiny:false, team:0 }];
   else if (mode === 'versus') base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }, { kind:'cpu', lvl:SET.game.cpu, char:CHAR_BY_ID['0006'], shiny:false, team:1 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0448'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0094'], shiny:false, team:1 }];
   else if (mode === 'train') base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }, { kind:'cpu', lvl:3, char:CHAR_BY_ID['0143'], shiny:false, team:1 }, { kind:'off', char:PK, shiny:false, team:0 }, { kind:'off', char:PK, shiny:false, team:0 }];
   else if (mode === 'horde') base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }, { kind:'off', char:CHAR_BY_ID['0448'], shiny:false, team:0 }];
@@ -3436,7 +3436,7 @@ function showSelect(mode) {
   handsBefore(mode);
   if (mode) { S = newSelect(mode); G.scene = 'menu'; }
   const m = S.mode;
-  const titles = { allstar:'All-Stars — choisissez votre combattant', bossrush:'Boss Rush — choisissez votre combattant', classic:'Classic — choisissez votre combattant', train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
+  const titles = { allstar:'All-Stars — choisissez votre combattant', bossrush:'Boss Rush — choisissez votre combattant', classic:'Classic — choisissez votre combattant', train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', ranked:'Match classé — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
   const roster = h('div', { class:'grid' });
   const norm = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const fillGrid = () => {
@@ -3484,7 +3484,7 @@ function showSelect(mode) {
   const favBtn = h('button', { class:'btn small' + (S.favOnly ? ' go' : ''), onclick() { S.favOnly = !S.favOnly; this.classList.toggle('go', S.favOnly); fillGrid(); } }, '★ Favoris seulement');
 
   const cards = S.slots.map((s, i) => {
-    if (((m === 'arcade' || m === 'classic' || m === 'allstar' || m === 'bossrush') && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
+    if (((m === 'arcade' || m === 'classic' || m === 'allstar' || m === 'bossrush' || m === 'ranked') && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
     const ch = s.char >= 0 ? CHARS[s.char] : null;
     const online = m === 'host' || m === 'guest';
     const label = s.kind === 'off' ? (online ? 'Libre' : 'Désactivé') : s.kind === 'remote' ? (i === 0 ? 'Hôte' : 'Joueur en ligne') : s.kind === 'cpu' ? 'CPU' : (m === 'guest' ? 'Vous' : (m === 'host' ? 'Vous (hôte)' : 'Humain'));
@@ -3506,7 +3506,7 @@ function showSelect(mode) {
   if (m === 'guest') stageSel.setAttribute('disabled', 'disabled');
   const stockSel = h('select', { onchange() { S.stocks = parseInt(this.value, 10); if (S.mode === 'host') lobbySend(); } },
     ...[1, 2, 3, 4, 5].map(n => h('option', Object.assign({ value:n }, S.stocks === n ? { selected:'selected' } : {}), 'Vies : ' + n)));
-  if (m === 'guest' || m === 'arcade' || m === 'classic' || m === 'allstar' || m === 'bossrush') stockSel.setAttribute('disabled', 'disabled');
+  if (m === 'guest' || m === 'arcade' || m === 'classic' || m === 'allstar' || m === 'bossrush' || m === 'ranked') stockSel.setAttribute('disabled', 'disabled');
   const diffSel = (m === 'arcade' || m === 'horde' || (m === 'host' && S.horde)) ? h('select', { onchange() { S.diff = this.value; if (m === 'host') lobbySend(); } },
     ...[['easy', 'Facile'], ['normal', 'Normal'], ['hard', 'Difficile']].map(([v, n]) => h('option', Object.assign({ value:v }, S.diff === v ? { selected:'selected' } : {}), 'Difficulté : ' + n))) : null;
 
@@ -3525,6 +3525,7 @@ function showSelect(mode) {
   let startLabel = 'Combattre !', startFn = startFromSelect;
   if (m === 'host') { const act = S.slots.filter(x => x.kind !== 'off').length; startLabel = S.horde ? (act >= 1 ? 'Lancer la Survie (' + act + ' joueur' + (act > 1 ? 's' : '') + ')' : 'En attente de joueurs…') : (act >= 2 ? 'Lancer (' + act + ' combattants)' : 'En attente de joueurs…'); }
   if (m === 'guest') { startLabel = 'En attente de l\'hôte…'; startFn = () => {}; }
+  if (m === 'ranked') { startLabel = '🔍 Lancer la recherche'; startFn = startRankedFromSelect; }
   const code = (m === 'host' && NET.code) ? h('div', { class:'code' }, 'Code du salon (' + onlineCount() + '/8 joueurs) : ', h('b', null, NET.code), ' ', h('button', { class:'btn small', onclick() { try { navigator.clipboard.writeText(NET.code); } catch (e) { /* presse-papiers indisponible */ } } }, 'Copier')) : null;
 
   roster.className = 'grid sel-grid';
@@ -3547,6 +3548,11 @@ function pickChar(i, shiny, lock) {
   showSelect();
 }
 
+function startRankedFromSelect() {
+  ensureAudio();
+  const s = S.slots[0];
+  netRankedFlow({ char:s.char >= 0 ? s.char : BEST_CHAR(), shiny:!!s.shiny, lock:!!s.lock });
+}
 function startFromSelect() {
   ensureAudio();
   const m = S.mode;
@@ -4252,7 +4258,9 @@ function showEvents() {
 }
 
 // ================================================================ MODE CLASSIC (6 combats puis un boss)
-const BEST_CHAR = () => { const e = Object.entries(STATS.used).sort((a, b) => b[1] - a[1])[0]; return e && CHAR_BY_ID[e[0]] !== undefined ? CHAR_BY_ID[e[0]] : CHAR_BY_ID['0001']; };
+// un Pokémon possédé : lui-même ou un membre de sa famille débloqué (les fusions légendaires payantes restent bloquées tant qu'elles ne sont pas achetées)
+const charOwned = ci => { const ch = CHARS[ci]; if (!ch) return false; if (ch.canon) return famUnlocked(ch.id); if (ch.custom) return true; const id = ch.mega ? ch.baseId : ch.id; if (famUnlocked(id)) return true; const fam = FAM_OF[id]; return fam !== undefined && FAMILIES[fam].some(st => st.some(x => famUnlocked(x))); };
+const BEST_CHAR = () => { const e = Object.entries(STATS.used).sort((a, b) => b[1] - a[1]).find(([id]) => CHAR_BY_ID[id] !== undefined && charOwned(CHAR_BY_ID[id])); return e ? CHAR_BY_ID[e[0]] : CHAR_BY_ID['0001']; };
 function startClassic(ci, shiny) {
   G.classic = { n:1, total:6, ci, cs:!!shiny, opp:null, os:false, lvl:3, stage:0, items:'normal' };
   classicIntro();
@@ -4406,7 +4414,7 @@ async function showLeaderboard() {
   };
   show(false, h('div', { class:'title sm' }, '🏆 Classement'),
     h('div', { class:'sub' }, '👑 Maîtrise Pokémon (votre meilleure série de victoires avec un seul Pokémon)'), local,
-    h('div', { class:'panel txt' }, h('b', null, '🎯 Votre Elo local : ' + (STATS.elo || 1000)), h('div', { class:'hint' }, 'Le match classé se lance depuis le menu En ligne : recherche de 5 s, puis bot de niveau 5 à 9. Plus le bot est fort, plus la victoire rapporte d\'Elo et moins la défaite en coûte.')),
+    h('div', { class:'panel txt' }, h('b', null, '🎯 Votre Elo local : ' + (STATS.elo || 1000)), h('div', { class:'hint' }, 'Le match classé se lance depuis le menu En ligne : choisissez votre Pokémon, la recherche dure 5 s, puis un bot de niveau 5 à 9 prend le relais. Plus le bot est fort, plus la victoire rapporte d\'Elo et moins la défaite en coûte.')),
     h('div', { class:'sub' }, '🌐 Classement en ligne (compte requis) — filtres'),
     h('div', { class:'row', style:'flex-wrap:wrap;justify-content:center' }, qInp, catSel, chSel), count,
     eWrap, mWrap, medWrap,
@@ -4434,8 +4442,10 @@ function rankedEnd(cfg, won) {
   if (ACC.token) { try { accFetch('POST', '/api/profile-stats', { eloDelta: d, mastery: mch && STATS.mastery ? { char: mch, best: STATS.mastery.best || 0 } : null }).catch(() => {}); } catch (e) { /* hors ligne */ } }
   endOverlay(won ? '🎯 Match classé gagné !' : '🎯 Match classé perdu…', 'Bot niveau ' + lvl + ' · Elo : ' + before + ' → ' + STATS.elo + ' (' + (d > 0 ? '+' : '') + d + ')', btn('Rejouer un match classé', netRankedFlow, 'big'), btn('Menu principal', showMenu));
 }
-async function netRankedFlow() {
-  show(false, h('div', { class:'title sm' }, '🎯 Match classé'), h('div', { class:'sub' }, 'Recherche d\'un adversaire…'), h('div', { class:'hint' }, 'Si personne ne répond en 5 secondes, un bot prend le relais.'));
+async function netRankedFlow(pick) {
+  if (!pick) { showSelect('ranked'); return; }        // d'abord le choix du Pokémon, la recherche vient après
+  const me = { char:pick.char, shiny:!!pick.shiny, noEvo:!!pick.lock };
+  show(false, h('div', { class:'title sm' }, '🎯 Match classé'), h('div', { class:'sub' }, 'Recherche d\'un adversaire…'), h('div', { class:'hint' }, 'Votre Pokémon : ' + CHARS[me.char].name + (me.shiny ? ' ✨' : '') + '. Si personne ne répond en 5 secondes, un bot prend le relais.'));
   const al = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = ''; for (let i = 0; i < 6; i++) code += al[Math.floor(Math.random() * al.length)];
   const token = RANKED = { code, waitPick:false, done:false };
   let peer = null;
@@ -4449,7 +4459,7 @@ async function netRankedFlow() {
       h('div', { class:'hint' }, 'Victoire : +' + rankedDelta(true, lvl) + ' Elo · Défaite : ' + rankedDelta(false, lvl) + ' Elo. Votre Elo : ' + (STATS.elo || 1000) + '.'),
       h('div', { class:'row' }, btn('← Annuler', () => { netClose(); showMenu(); }), btn('Combattre !', () => {
         launchMatch({ mode:'ranked', ranked:true, botLvl:lvl, stage:-1, stocks:3, teams:true,
-          fighters:[{ char:BEST_CHAR(), kind:'human', slot:0, team:0, stocks:3 }, { char:randomForm(), kind:'cpu', lvl, slot:1, team:1, stocks:3 }] });
+          fighters:[{ char:me.char, shiny:me.shiny, noEvo:me.noEvo, kind:'human', slot:0, team:0, stocks:3 }, { char:randomForm(), kind:'cpu', lvl, slot:1, team:1, stocks:3 }] });
       }, 'big go'))));
   }, RANKED_WAIT);
   try {                                                  // rejoindre un joueur déjà en attente (salon PeerJS)
@@ -4466,7 +4476,7 @@ async function netRankedFlow() {
       if (token.done) { try { conn.close(); } catch (e) { /* ignoré */ } return; }
       token.done = true;
       const entry = { conn, slot:1, ready:false }; NET.conns.push(entry);
-      S.slots = [{ kind:'human', char:BEST_CHAR(), shiny:false, team:0 }, { kind:'remote', char:-1, shiny:false, lvl:5, team:1 }, { kind:'off', char:STARTER_IDS[0], shiny:false, lvl:5, team:0 }, { kind:'off', char:STARTER_IDS[0], shiny:false, lvl:5, team:0 }];
+      S.slots = [{ kind:'human', char:me.char, shiny:me.shiny, lock:me.noEvo, team:0 }, { kind:'remote', char:-1, shiny:false, lvl:5, team:1 }, { kind:'off', char:STARTER_IDS[0], shiny:false, lvl:5, team:0 }, { kind:'off', char:STARTER_IDS[0], shiny:false, lvl:5, team:0 }];
       S.stocks = 3; S.stage = -1; token.waitPick = true; lobbySend();
     });
     conn.on('data', m => hostOnData(entry, parseMsg(m)));
@@ -5251,7 +5261,7 @@ function menuGroup() { bmView('Groupe', [
   BM_BACK(showMenu)]); }
 function menuOnline() { bmView('En ligne', [
   ...(GUEST ? [{ icon:'🎮', title:'MODE INVITÉ', sub:'Tous les Pokémon · pas de stats ni classement', color:'#8a5a2a', desc:'Vous jouez en invité : tous les Pokémon sont jouables, mais aucune statistique, aucun Elo et aucun classement ne sont enregistrés. Cliquez ici pour vous connecter ou créer un compte.', fn:() => { GUEST = false; showAccount(); } }] : []),
-  { icon:'🎯', title:'MATCH CLASSÉ', sub:'5 s de recherche · sinon bot 5-9', color:'#e8a41a', desc:'Recherche un adversaire en ligne pendant 5 secondes. Sinon un bot de niveau 5 à 9 vous affronte : l\'Elo gagné ou perdu dépend de sa difficulté.', fn:() => onlineGate(netRankedFlow) },
+  { icon:'🎯', title:'MATCH CLASSÉ', sub:'Choisissez votre Pokémon · recherche 5 s', color:'#e8a41a', desc:'Choisissez d\'abord votre combattant, puis cherchez un adversaire en ligne pendant 5 secondes. Sinon un bot de niveau 5 à 9 vous affronte : l\'Elo gagné ou perdu dépend de sa difficulté.', fn:() => onlineGate(netRankedFlow) },
   { icon:'🌐', title:'HÉBERGER', sub:'Créer un salon', color:'#22b36a', desc:'Créez un salon (code à 6 caractères) pour jusqu\'à 8 joueurs : combat, équipes, tournoi ou Survie.', fn:() => netHostFlow() },
   { icon:'🔑', title:'REJOINDRE', sub:'Saisir un code', color:'#1c9ac0', desc:'Entrez le code d\'un salon pour rejoindre vos amis.', fn:() => netJoinFlow() },
   { icon:'🌍', title:'SALONS PUBLICS', sub:'Parties ouvertes', color:'#2b7be6', desc:'Liste des salons publics (nécessite le serveur du jeu).', fn:() => bmGo(() => showPublicRooms()) },
