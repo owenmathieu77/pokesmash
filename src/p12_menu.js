@@ -58,7 +58,7 @@ function drawBrawlBg(t, dt) {
     const n = an.durs.length, total = an.durs.reduce((a, b) => a + b, 0) / 60 || 1; let tt = ((t + m.ph) % total) * 60, acc = 0, fi = 0;
     for (let i = 0; i < n; i++) { acc += an.durs[i]; if (tt < acc) { fi = i; break; } }
     const row = m.dir > 0 ? 2 : 6, an2 = an.anch && an.anch[row] && an.anch[row][fi], ok2 = an2 && an2.y > an.fh * .35, ax = ok2 ? an2.x : an.fw / 2, ay = ok2 ? an2.y : an.fh - 6;
-    ctx.imageSmoothingEnabled = !an.smooth; ctx.globalAlpha = .95;
+    ctx.imageSmoothingEnabled = false; ctx.globalAlpha = .95;
     ctx.drawImage(an.img, fi * an.fw, row * an.fh, an.fw, an.fh, Math.round(x - ax * sc), Math.round(y - ay * sc), an.fw * sc, an.fh * sc); ctx.globalAlpha = 1;
   }
   // vignette

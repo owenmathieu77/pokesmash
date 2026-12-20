@@ -176,7 +176,6 @@ window.POKESMASH_SERVER = '';
   @media (max-height:470px){.bm{padding:1.5vh 3vw 4vh}.bm-emblem{width:19vh}.bm-tag,.bm-keys{display:none}.bm-in{padding:7px 14px}.bm-t{font-size:15px}.bm-s{display:none}.bm-desc{display:none}.bm-ic{font-size:26px}.bm-grid{gap:7px 10px}.bm-logo .l2{font-size:10vh}.bm-title{font-size:18px}}
   @media (max-width:480px){.bm-grid{grid-template-columns:1fr}.bm.hub .bm-tile:first-child,.bm-tile.back{grid-column:auto}.bm-s{font-size:11px}}
   @media (max-height:470px) and (orientation:landscape){.bm{flex-direction:row;gap:2vw;padding:1.5vh 3vw 4.5vh}.bm-left{flex:0 0 30%;flex-direction:column}.bm-emblem{width:21vh}.bm-logo .l1{font-size:5vh}.bm-logo .l2{font-size:11vh}.bm-right{width:auto;flex:1;max-width:none}.bm-grid{gap:6px 10px}.bm-in{padding:6px 14px}.bm-title{font-size:16px}}
-  .cell img.art,.evoimg.art,.slot img.sp.art,.versus img.sp.art{image-rendering:auto;object-fit:contain;background:radial-gradient(circle at 50% 62%,#2a3466,#10142e 78%)}
   .cell{position:relative} .favmark{position:absolute;top:-1px;right:2px;font-size:16px;line-height:1;color:#ffd93b;text-shadow:0 1px 3px #000;cursor:pointer;z-index:2;opacity:.65;transition:transform .12s} .favmark.on{opacity:1} .favmark:hover{transform:scale(1.3);opacity:1}
   .sel-search{flex-wrap:wrap;gap:8px;align-items:center} .tsel{max-width:150px}
   .favbar{display:flex;gap:6px;overflow-x:auto;flex:1 1 100%;padding:3px 0;align-items:center} .favt{color:#ffd93b;font-size:18px}
@@ -919,22 +918,14 @@ const MEGAS_OF_FAM = {};            // famille → [index des formes méga]
   }
 })();
 
-// Fusions légendaires officielles (Kyurem, Necrozma, Calyrex…) : jouables directement, avec leur vraie illustration officielle
-// (PokeAPI/sprites, n° art). head/body/tail servent seulement pour la famille et les talents.
-// Format : id, nom, tête, corps, queue, type, taille, style, [spéciaux], ultime signature, art
+// Fusions légendaires officielles jouables : Kyurem Blanc et Kyurem Noir.
+// Ce sont les vrais sprites PMD de PMDCollab/SpriteCollab (dossiers de formes 0646/0002 et 0646/0001), comme tous les autres Pokémon.
+// head/body/tail servent seulement pour la famille et les talents.
 const FUSION_DEFS = [
-  { id:'fu646b', art:10023, name:'Kyurem Blanc', head:'0646', body:'0643', tail:'0643', type:'Dragon', size:'XL', style:'heavy', kit:['beam','dash','burst','boost'],
+  { id:'fu646b', pmd:'0646/0002', name:'Kyurem Blanc', head:'0646', body:'0643', tail:'0643', type:'Dragon', size:'XL', style:'heavy', kit:['beam','dash','burst','boost'],
     sig:{ name:'Fureur Glaciale', color:'#bfe8ff', dur:3.6, parts:[{ e:'rain', at:0, rock:false }, { e:'blast', at:1.2, len:1400, hh:210 }] } },
-  { id:'fu646n', art:10022, name:'Kyurem Noir', head:'0646', body:'0644', tail:'0644', type:'Dragon', size:'XL', style:'heavy', kit:['beam','tackle','burst','quake'],
+  { id:'fu646n', pmd:'0646/0001', name:'Kyurem Noir', head:'0646', body:'0644', tail:'0644', type:'Dragon', size:'XL', style:'heavy', kit:['beam','tackle','burst','quake'],
     sig:{ name:'Éclair Croisé', color:'#ffe84a', dur:3.6, parts:[{ e:'strike', at:0 }, { e:'blast', at:1.1, len:1500, hh:200 }] } },
-  { id:'fu800s', art:10155, name:'Necrozma Crinière du Soleil', head:'0800', body:'0791', tail:'0791', type:'Psy', size:'XL', style:'reach', kit:['orb','slash','burst','reflect'],
-    sig:{ name:'Éclipse Solaire', color:'#ffd05a', dur:3.7, parts:[{ e:'nova', at:0, n:3, gap:.5, r1:620 }, { e:'blast', at:1.5, len:1400, hh:200 }] } },
-  { id:'fu800l', art:10156, name:'Necrozma Ailes de la Lune', head:'0800', body:'0792', tail:'0792', type:'Psy', size:'XL', style:'reach', kit:['homing','slash','warp','reflect'],
-    sig:{ name:'Éclipse Lunaire', color:'#b0a0ff', dur:3.7, parts:[{ e:'swarm', at:0 }, { e:'rain', at:1.1, rock:false }] } },
-  { id:'fu898f', art:10194, name:"Calyrex Cavalier d'Effroi", head:'0898', body:'0897', tail:'0897', type:'Spectre', size:'XL', style:'fast', kit:['homing','dash','teleport','boost'],
-    sig:{ name:'Cavalcade des Ombres', color:'#9a5ae0', dur:3.5, dark:true, parts:[{ e:'swarm', at:0 }, { e:'sweep', at:1.2 }] } },
-  { id:'fu898i', art:10193, name:'Calyrex Cavalier Glaciaire', head:'0898', body:'0896', tail:'0896', type:'Glace', size:'XL', style:'heavy', kit:['spread','tackle','rocket','quake'],
-    sig:{ name:'Cavalcade de Givre', color:'#9fe8ff', dur:3.5, parts:[{ e:'rain', at:0, rock:false }, { e:'quake', at:1.2 }] } },
 ];
 const CANON_FORMS = [];
 (function addFusions() {
@@ -944,7 +935,7 @@ const CANON_FORMS = [];
     const col = shade(TYPE_COL[f.type] || '#cccccc', .05);
     const row = [f.id, f.name, col, f.size, f.style].concat(f.kit);
     const ch = buildChar(row, CHARS.length);
-    ch.custom = { head:f.head, body:f.body, tail:f.tail }; ch.canon = true; ch.art = f.art;
+    ch.custom = { head:f.head, body:f.body, tail:f.tail }; ch.canon = true; if (f.pmd) ch.pmd = f.pmd;
     CHARS.push(ch); CHAR_BY_ID[f.id] = ch.idx; CANON_FORMS.push(ch.idx);
     TYPE_OF[f.id] = f.type; SIG_ULT[f.id] = f.sig;
   }
@@ -1168,18 +1159,16 @@ function recolor(img, deg) {                      // fausse « chromatique » : 
     x.putImageData(d, 0, 0); return cv;
   } catch (e) { return img; }
 }
-const ART_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/';
-const artURL = ch => ART_BASE + ch.art + '.png';                      // illustration officielle (fusions légendaires)
-const spriteKeyOf = (ch, shiny) => (ch.art ? 'art:' + ch.id : ch.custom ? 'cu:' + ch.id : ch.id) + (shiny ? '*' : '');
+const spriteKeyOf = (ch, shiny) => (ch.pmd ? 'pmd:' + ch.pmd : ch.custom ? 'cu:' + ch.id : ch.id) + (shiny ? '*' : '');
 const spriteOf = (ch, shiny) => spriteObj[spriteKeyOf(ch, shiny)];
 function loadSprites(ch, shiny) {
-  if (ch.art) return loadArtSprites(ch, shiny);
-  if (ch.custom) return loadCustomSprites(ch, shiny);
-  const key = ch.id + (shiny ? '*' : '');
+  if (ch.custom && !ch.pmd) return loadCustomSprites(ch, shiny);
+  const key = spriteKeyOf(ch, shiny);
   if (spriteCache[key]) return spriteCache[key];
   const out = spriteObj[key] = { anims:{}, ok:false };
   return spriteCache[key] = (async () => {
-    const base = BASE + 'sprite/' + ch.id + '/', sbase = base + '0000/0001/', hue = shinyHue(ch);
+    // forme alternative (ex. Kyurem Blanc = 0646/0002) : même dépôt PMDCollab, dossier de la forme ; chromatique dans le sous-dossier 0001
+    const base = ch.pmd ? BASE + 'sprite/' + ch.pmd + '/' : BASE + 'sprite/' + ch.id + '/', sbase = ch.pmd ? base + '0001/' : base + '0000/0001/', hue = shinyHue(ch);
     try {
       let txt = null, realShiny = false;
       if (shiny) { txt = await fetchText(sbase + 'AnimData.xml'); realShiny = !!txt; }
@@ -1259,38 +1248,6 @@ function loadCustomSprites(ch, shiny) {
       }
       out.ok = Object.keys(out.anims).length > 0;
     } catch (e) { /* ignoré */ }
-    return out;
-  })();
-}
-// Fusions légendaires officielles : illustration officielle (PokeAPI) découpée sur place, sans passer par l'atelier.
-// Une seule image, recadrée sur le dessin, rangée 2 (droite) et rangée 6 (gauche, miroir), taille adaptée au combattant.
-function loadArtSprites(ch, shiny) {
-  const key = spriteKeyOf(ch, shiny);
-  if (spriteCache[key]) return spriteCache[key];
-  const out = spriteObj[key] = { anims:{}, ok:false };
-  return spriteCache[key] = (async () => {
-    try {
-      let img = await loadImage(artURL(ch));
-      if (!img) return out;
-      if (shiny) img = recolor(img, shinyHue(ch));
-      let sx = 0, sy = 0, sw = img.width, sh = img.height;
-      try {                                      // recadre sur le dessin (enlève les marges transparentes)
-        const tc = document.createElement('canvas'); tc.width = img.width; tc.height = img.height;
-        const tg = tc.getContext('2d'); tg.drawImage(img, 0, 0);
-        const d = tg.getImageData(0, 0, tc.width, tc.height).data; let x0 = tc.width, y0 = tc.height, x1 = -1, y1 = -1;
-        for (let y = 0; y < tc.height; y++) for (let x = 0; x < tc.width; x++) if (d[(y * tc.width + x) * 4 + 3] > 12) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-        if (x1 > x0 && y1 > y0) { sx = x0; sy = y0; sw = x1 - x0 + 1; sh = y1 - y0 + 1; }
-      } catch (e) { /* pixels protégés : image entière */ }
-      const T = Math.max(24, Math.round(ch.h * 1.35 / SC)), fw = T, fh = T, sc = Math.min(fw / sw, fh / sh);
-      const dw = Math.max(1, Math.round(sw * sc)), dh = Math.max(1, Math.round(sh * sc)), dx = Math.round((fw - dw) / 2), dy = fh - dh;
-      const cv = document.createElement('canvas'); cv.width = fw; cv.height = fh * 8;
-      const g = cv.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      g.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);                                                          // rangée 2 : vers la droite
-      g.save(); g.translate(fw, 6 * fh); g.scale(-1, 1); g.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); g.restore();   // rangée 6 : vers la gauche
-      const an = { fw, fh, durs:[10], img:cv, anch:{ 2:[{ x:fw / 2, y:fh - 1 }], 6:[{ x:fw / 2, y:fh - 1 }] }, smooth:true };
-      for (const w of WANT) out.anims[w] = an;
-      out.ok = true;
-    } catch (e) { /* hors-ligne : forme de remplacement */ }
     return out;
   })();
 }
@@ -2285,12 +2242,12 @@ addEventListener('resize', fit); fit();
 
 const portraitImgs = {};
 function getPortrait(ch, shiny) {
-  if (ch.art) {                                       // fusion légendaire : illustration officielle
-    const key = 'art' + ch.art; let im = portraitImgs[key];
+  if (ch.pmd) {                                       // fusion légendaire avec sprite PMD (Kyurem Blanc/Noir)
+    const key = 'pmd' + ch.pmd + (shiny ? '*' : ''); let im = portraitImgs[key];
     if (!im) {
-      im = new Image(); im.crossOrigin = 'anonymous'; im.__smooth = true;
-      im.onerror = function () { if (!this.__fb) { this.__fb = true; this.__smooth = false; this.src = BASE + 'portrait/' + (ch.custom ? ch.custom.head : ch.id) + '/Normal.png'; } };
-      im.src = artURL(ch); portraitImgs[key] = im;
+      im = new Image(); im.crossOrigin = 'anonymous';
+      im.onerror = function () { if (shiny && !this.__fb) { this.__fb = true; this.__hue = shinyHue(ch); this.src = BASE + 'portrait/' + ch.pmd + '/Normal.png'; } };
+      im.src = BASE + 'portrait/' + ch.pmd + (shiny ? '/0001' : '') + '/Normal.png'; portraitImgs[key] = im;
     }
     return im.complete && im.naturalWidth > 0 ? im : null;
   }
@@ -2304,9 +2261,8 @@ function getPortrait(ch, shiny) {
   return im.complete && im.naturalWidth > 0 ? im : null;
 }
 function drawPortrait(im, x, y, s) {
-  ctx.imageSmoothingEnabled = !!im.__smooth;
-  if (im.__hue && ctx.filter !== undefined) { ctx.filter = 'hue-rotate(' + im.__hue + 'deg) saturate(1.2)'; ctx.drawImage(im, x, y, s, s); ctx.filter = 'none'; } else ctx.drawImage(im, x, y, s, s);
   ctx.imageSmoothingEnabled = false;
+  if (im.__hue && ctx.filter !== undefined) { ctx.filter = 'hue-rotate(' + im.__hue + 'deg) saturate(1.2)'; ctx.drawImage(im, x, y, s, s); ctx.filter = 'none'; } else ctx.drawImage(im, x, y, s, s);
 }
 function pickAnim(sp, names) { if (!sp) return null; for (const n of names) if (sp.anims[n]) return sp.anims[n]; return null; }
 function animFor(f) {
@@ -3180,7 +3136,7 @@ function showHelp() {
     h('div', { class:'panel txt' },
       h('p', null, h('b', null, 'Touches = positions physiques : '), 'sur AZERTY, appuyez sur ZQSD à la place de WASD.'),
       h('p', null, h('b', null, 'Choix du Pokémon : '), 'cliquez un Pokémon pour choisir son évolution (ex. Axoloto → Maraiste, les 8 évolutions d\'Évoli…) et l\'activer en chromatique ✨. 🎲 = hasard. Les touches se reprogramment dans ⚙️ Paramètres.'),
-      h('p', null, h('b', null, 'Atelier de fusion 🧬 : '), 'choisissez la tête d\'un Pokémon, le corps d\'un autre et la queue d\'un troisième : il est créé le temps de la session et placé en premier dans le menu. Tête = spécial neutre, corps = taille/poids/remontée, queue = spéciaux côté/bas et vitesse. Les fusions légendaires (Kyurem Blanc/Noir, Necrozma Crinière du Soleil/Ailes de la Lune, Calyrex…) sont déjà prêtes dans la grille, marquées 🧬.'),
+      h('p', null, h('b', null, 'Atelier de fusion 🧬 : '), 'choisissez la tête d\'un Pokémon, le corps d\'un autre et la queue d\'un troisième : il est créé le temps de la session et placé en premier dans le menu. Tête = spécial neutre, corps = taille/poids/remontée, queue = spéciaux côté/bas et vitesse. Les fusions légendaires (Kyurem Blanc et Kyurem Noir) sont déjà prêtes dans la grille, marquées 🧬.'),
       h('p', null, h('b', null, 'Méga-évolutions ⚡ : '), 'de nombreux Pokémon ont une ou deux méga-évolutions (clic droit sur leur case ou bouton ▾, puis colonne ⚡). Elles changent le type, la puissance, le poids et la vitesse. En combat, si le stade n\'est pas verrouillé, le Pokémon méga-évolue tout seul dès que sa jauge Smash atteint 100 % : il garde son ultime prêt et redevient normal après un K.O.'),
       h('p', null, h('b', null, 'Objets : '), '🍒 baie · 💊 potion · 💪 force · 👟 vitesse · ⭐ étoile · 🛡 barrière · 💖 vie · 🍄 géant · 🌿 régénération · 🚀 sauts bonus · ⚡ éclair · ☄️ météores · 💣 bombe, 🔴 Poké Ball, 🧊 glaçon, 🍌 banane (à lancer avec attaque) · ⚔️ épée et 🔨 marteau (attaque = coup d\'arme).'),
       h('p', null, h('b', null, 'Attaque ultime ⭐ : '), 'la barre Smash se remplit quand vous infligez ou subissez des dégâts, et la Boule Smash flotte dans les airs : cassez-la en plusieurs coups. Quand vous brillez, un spécial neutre déclenche votre ultime, lié au type du Pokémon (Feu : tourbillon de flammes, Eau : raz-de-marée, Plante : jungle, Électrik : foudre, Dragon : colère draconique, Spectre : cauchemar…).'),
@@ -3197,7 +3153,7 @@ function showHelp() {
       h('div', { class:'talents' }, Object.keys(TAL).map(k => h('div', { class:'tal' }, h('b', null, TAL[k].icon + ' ' + TAL[k].name + ' : '), TAL[k].desc))),
       h('p', null, h('b', null, 'Échap : '), 'pause (local). M : son on/off.'),
       h('p', null, h('b', null, 'En ligne : '), 'l\'hôte voit un code à 6 caractères, l\'invité le saisit. Connexion directe (WebRTC) via un serveur PeerJS public ; peut échouer sur certains réseaux (pare-feu stricts, certains réseaux d\'entreprise).'),
-      h('p', null, h('b', null, 'Crédits : '), 'jeu fait par Mathieu Owen ; sprites de la communauté PMDCollab (sprites.pmdcollab.org, dépôt github.com/PMDCollab/SpriteCollab), licence CC BY-NC 4.0, usage non commercial avec attribution. La liste des artistes se trouve dans le dépôt. Illustrations officielles des fusions légendaires : dépôt PokeAPI/sprites (github.com/PokeAPI/sprites). Pokémon © Nintendo / Game Freak / Creatures Inc.')),
+      h('p', null, h('b', null, 'Crédits : '), 'jeu fait par Mathieu Owen ; sprites de la communauté PMDCollab (sprites.pmdcollab.org, dépôt github.com/PMDCollab/SpriteCollab), licence CC BY-NC 4.0, usage non commercial avec attribution. La liste des artistes se trouve dans le dépôt. Pokémon © Nintendo / Game Freak / Creatures Inc.')),
     btn('← Retour', showMenu));
 }
 
@@ -3205,10 +3161,10 @@ function showHelp() {
 // ---------------------------------------------------------------- PORTRAITS, FORMES, ÉVOLUTIONS
 function portraitEl(ch, shiny, cls) {
   const id = ch.custom ? ch.custom.head : (ch.mega ? ch.baseId : ch.id);
-  if (ch.art) {                                         // fusion légendaire : illustration officielle
-    const img = h('img', { class:(cls ? cls + ' ' : '') + 'art', alt:'', loading:'lazy', decoding:'async', src:artURL(ch), style:shiny ? 'filter:hue-rotate(' + shinyHue(ch) + 'deg) saturate(1.2)' : '' });
+  if (ch.pmd) {                                         // fusion légendaire avec sprite PMD (Kyurem Blanc/Noir)
+    const img = h('img', { class:cls || '', alt:'', loading:'lazy', decoding:'async', src:BASE + 'portrait/' + ch.pmd + (shiny ? '/0001' : '') + '/Normal.png' });
     img.onerror = function () {
-      if (!this.__fb) { this.__fb = true; this.classList.remove('art'); this.style.filter = ''; this.src = BASE + 'portrait/' + id + '/Normal.png'; }
+      if (shiny && !this.__fb) { this.__fb = true; this.style.filter = 'hue-rotate(' + shinyHue(ch) + 'deg) saturate(1.2)'; this.src = BASE + 'portrait/' + ch.pmd + '/Normal.png'; }
       else this.style.visibility = 'hidden';
     };
     return img;
@@ -3359,7 +3315,7 @@ function showSelect(mode) {
       if (q && !norm(ch.name).includes(q)) continue;
       roster.appendChild(tagCell(h('button', { class:'cell cust', title:'Pokémon créé : ' + ch.name, style:cellStyle(ow), onclick:() => pickChar(i, false) }, portraitEl(ch, false), h('span', null, '🧬 ' + ch.name)), -1, i));
     }
-    for (const i of (typeof CANON_FORMS !== 'undefined' ? CANON_FORMS : [])) {     // fusions légendaires (Kyurem, Necrozma, Calyrex…)
+    for (const i of (typeof CANON_FORMS !== 'undefined' ? CANON_FORMS : [])) {     // fusions légendaires (Kyurem Blanc, Kyurem Noir)
       const ch = CHARS[i], ow = S.slots.map((sl, si) => (sl.kind !== 'off' && sl.char === i) ? si : -1).filter(x => x >= 0);
       if (q && !norm(ch.name).includes(q)) continue;
       if (S.tf && ultTypeOf(ch) !== S.tf) continue;
@@ -4657,7 +4613,7 @@ function drawBrawlBg(t, dt) {
     const n = an.durs.length, total = an.durs.reduce((a, b) => a + b, 0) / 60 || 1; let tt = ((t + m.ph) % total) * 60, acc = 0, fi = 0;
     for (let i = 0; i < n; i++) { acc += an.durs[i]; if (tt < acc) { fi = i; break; } }
     const row = m.dir > 0 ? 2 : 6, an2 = an.anch && an.anch[row] && an.anch[row][fi], ok2 = an2 && an2.y > an.fh * .35, ax = ok2 ? an2.x : an.fw / 2, ay = ok2 ? an2.y : an.fh - 6;
-    ctx.imageSmoothingEnabled = !an.smooth; ctx.globalAlpha = .95;
+    ctx.imageSmoothingEnabled = false; ctx.globalAlpha = .95;
     ctx.drawImage(an.img, fi * an.fw, row * an.fh, an.fw, an.fh, Math.round(x - ax * sc), Math.round(y - ay * sc), an.fw * sc, an.fh * sc); ctx.globalAlpha = 1;
   }
   // vignette
@@ -5596,7 +5552,7 @@ function outlOf(an, fi, row, color, pad) {
   e = { cv:c, pad }; OUTL.set(k, e); return e;
 }
 function spBlit(L, x, y, alpha, color) {            // L : { an, fi, row, ax, ay } ; dessine la frame (ou sa silhouette colorée)
-  ctx.globalAlpha = alpha; const an = L.an; ctx.imageSmoothingEnabled = !an.smooth;
+  ctx.globalAlpha = alpha; const an = L.an;
   if (color) ctx.drawImage(silOf(an, L.fi, L.row, color), Math.round(x - L.ax * SC), Math.round(y - L.ay * SC), an.fw * SC, an.fh * SC);
   else ctx.drawImage(an.img, L.fi * an.fw, L.row * an.fh, an.fw, an.fh, Math.round(x - L.ax * SC), Math.round(y - L.ay * SC), an.fw * SC, an.fh * SC);
 }
@@ -5932,7 +5888,7 @@ function bvTick(now) {
   const sp = spriteOf(ch, tg.shiny), an = sp && pickAnim(sp, ['Idle', 'Walk', 'Hop']);
   cx.fillStyle = 'rgba(0,0,0,.35)'; cx.beginPath(); cx.ellipse(w / 2, hh * .86, 70, 11, 0, 0, 7); cx.fill();
   if (an) { const n = an.durs.length, total = an.durs.reduce((a2, b2) => a2 + b2, 0) / 60 || 1; let tt = ((t) % total) * 60, acc = 0, fi = 0; for (let i = 0; i < n; i++) { acc += an.durs[i]; if (tt < acc) { fi = i; break; } }
-    const sc = Math.min(w * .62 / an.fw, hh * .66 / an.fh), pop = Math.min(1, (t - BV.t0) / .35), e = 1 - Math.pow(1 - pop, 3), bob = Math.sin(t * 2.2) * 3; cx.imageSmoothingEnabled = !!an.smooth;
+    const sc = Math.min(w * .62 / an.fw, hh * .66 / an.fh), pop = Math.min(1, (t - BV.t0) / .35), e = 1 - Math.pow(1 - pop, 3), bob = Math.sin(t * 2.2) * 3; cx.imageSmoothingEnabled = false;
     cx.save(); cx.translate(w / 2, hh * .86 + bob); cx.scale(.6 + .4 * e, .6 + .4 * e); cx.globalAlpha = e; const dw = an.fw * sc, dh = an.fh * sc;
     const sil = silOf(an, fi, 2, '#ffffff'); for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) cx.drawImage(sil, -dw / 2 + dx, -dh + dh * .08 + dy, dw, dh); cx.drawImage(an.img, fi * an.fw, 2 * an.fh, an.fw, an.fh, -dw / 2, -dh + dh * .08, dw, dh); cx.restore();
     if (tg.shiny) for (let i = 0; i < 5; i++) { const a2 = t * 2 + i * 1.3; cx.fillStyle = 'rgba(255,255,255,' + (.5 + .5 * Math.sin(t * 6 + i)) + ')'; cx.fillRect(w / 2 + Math.cos(a2) * 80, hh * .5 + Math.sin(a2 * 1.3) * 70, 4, 4); } }
@@ -5969,7 +5925,7 @@ function podiumLoop(now) {
   const cvs = document.querySelectorAll('canvas.pdcv'); if (!cvs.length) return; const t = now / 1000;
   cvs.forEach(cv => { const f = G.fighters[+cv.dataset.ci]; if (!f) return; const c = cv.getContext('2d'), w = cv.width; c.clearRect(0, 0, w, w); const rank = +cv.dataset.rank, names = rank === 0 ? ['Pose', 'Hop', 'Idle'] : rank >= 2 ? ['Pain', 'Hurt', 'Idle'] : ['Idle', 'Walk'];
     const sp = spriteOf(f.ch, f.shiny) || f.sp, an = sp && pickAnim(sp, names); if (!an) return; const n = an.durs.length, total = an.durs.reduce((a, b) => a + b, 0) / 60 || 1; let tt = (t % total) * 60, acc = 0, fi = 0; for (let i = 0; i < n; i++) { acc += an.durs[i]; if (tt < acc) { fi = i; break; } }
-    const sc = Math.min(w * .9 / an.fw, w * .9 / an.fh), dw = an.fw * sc, dh = an.fh * sc, jump = rank === 0 ? Math.abs(Math.sin(t * 4 + 1)) * 10 : 0; c.imageSmoothingEnabled = !an.smooth; c.drawImage(an.img, fi * an.fw, 2 * an.fh, an.fw, an.fh, w / 2 - dw / 2, w - dh - 2 - jump, dw, dh); });
+    const sc = Math.min(w * .9 / an.fw, w * .9 / an.fh), dw = an.fw * sc, dh = an.fh * sc, jump = rank === 0 ? Math.abs(Math.sin(t * 4 + 1)) * 10 : 0; c.imageSmoothingEnabled = false; c.drawImage(an.img, fi * an.fw, 2 * an.fh, an.fw, an.fh, w / 2 - dw / 2, w - dh - 2 - jump, dw, dh); });
   requestAnimationFrame(podiumLoop);
 }
 // ================================================================ DÉCORS SUPPLÉMENTAIRES : 10 ambiances inédites (dojo, festival, bonbons, jungle, épave, lune, aciérie, stade, champignons, tempête)
