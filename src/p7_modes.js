@@ -2,7 +2,7 @@
 const STATS_KEY = 'pokesmash.stats';
 let GUEST = false;                    // mode invité : tous les Pokémon, mais aucune stat, Elo ni classement enregistré
 function loadStats() {
-  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, techs:0, parries:0, classic:0, bossrush:0, allstar:0, coins:0, elo:1000, roster:{}, mastery:{ char:null, streak:0, best:0 }, used:{}, byChar:{}, achv:{} };
+  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, techs:0, parries:0, classic:0, bossrush:0, allstar:0, coins:0, medals:0, events:0, eventIdx:0, elo:1000, roster:{}, mastery:{ char:null, streak:0, best:0 }, used:{}, byChar:{}, achv:{} };
   try { Object.assign(d, JSON.parse(localStorage.getItem(STATS_KEY) || '{}')); } catch (e) { /* stockage indisponible */ }
   d.used = d.used || {}; d.achv = d.achv || {}; d.byChar = d.byChar || {}; d.roster = d.roster || {}; d.mastery = Object.assign({ char:null, streak:0, best:0 }, d.mastery || {}); d.coins = d.coins || 0; d.elo = d.elo || 1000; return d;
 }
@@ -39,6 +39,8 @@ const ACHV = [
   { id:'rich', icon:'🪙', name:'Acheteur', desc:'Débloquer un Pokémon avec des pièces', test:s => Object.keys(s.roster || {}).length >= 1 },
   { id:'tech10', icon:'💫', name:'Rattrapage', desc:'Faire 10 techs au sol', test:s => (s.techs || 0) >= 10 },
   { id:'parry10', icon:'✨', name:'Parade parfaite', desc:'Réussir 10 parades parfaites', test:s => (s.parries || 0) >= 10 },
+  { id:'medal1', icon:'🏅', name:'Première médaille', desc:'Réussir un événement à objectif', test:s => (s.medals || 0) >= 1 },
+  { id:'medal10', icon:'🎖️', name:'Décoré', desc:'Gagner 10 médailles d\'événements', test:s => (s.medals || 0) >= 10 },
 ];
 function toast(msg, label, fn) {
   let el = document.getElementById('toast'); if (!el) { el = h('div', { id:'toast' }); document.body.appendChild(el); }
@@ -93,7 +95,7 @@ function showProfile() {
       card('Combats', STATS.matches), card('Victoires', STATS.wins + (STATS.matches ? ' (' + Math.round(100 * STATS.wins / STATS.matches) + ' %)' : '')), card('K.O. infligés', STATS.kos), card('Vies perdues', STATS.deaths),
       card('Ultimes', STATS.ults), card('Évolutions', STATS.evos), card('Temps de jeu', fmt(STATS.playMs)), card('Record Survie', 'vague ' + STATS.hordeBest),
       card('Arcades terminées', STATS.arcade), card('Tournois gagnés', STATS.tour), card('Défis du jour', STATS.daily), card('Pokémon utilisés', Object.keys(STATS.used).length),
-      card('Techs au sol', STATS.techs || 0), card('Parades parfaites', STATS.parries || 0), card('Classic terminés', STATS.classic || 0), card('Boss Rush terminés', STATS.bossrush || 0), card('All-Stars terminés', STATS.allstar || 0), card('Pièces 🪙', STATS.coins || 0), card('Elo 🎯', STATS.elo || 1000)),
+      card('Techs au sol', STATS.techs || 0), card('Parades parfaites', STATS.parries || 0), card('Classic terminés', STATS.classic || 0), card('Boss Rush terminés', STATS.bossrush || 0), card('All-Stars terminés', STATS.allstar || 0), card('Pièces 🪙', STATS.coins || 0), card('Elo 🎯', STATS.elo || 1000), card('Médailles 🏅', STATS.medals || 0), card('Événements réussis', STATS.events || 0)),
       h('div', { class:'sub' }, '📊 Statistiques par Pokémon (vos combats)'),
       h('div', { class:'panel txt' }, ...Object.entries(STATS.byChar).filter(([id]) => CHAR_BY_ID[id] !== undefined).sort((a, b) => b[1].m - a[1].m).slice(0, 8).map(([id, b]) => h('div', null, h('b', null, CHARS[CHAR_BY_ID[id]].name), ' — ' + b.m + ' combat' + (b.m > 1 ? 's' : '') + ' · ' + (b.m ? Math.round(100 * b.w / b.m) : 0) + ' % de victoires · ' + b.k + ' K.O.')), Object.keys(STATS.byChar).length ? null : h('div', { class:'hint' }, 'Jouez un combat pour remplir ce tableau.')),
       fch ? h('div', { class:'favrow' }, portraitEl(fch, false, 'sp'), h('div', null, h('b', null, 'Pokémon favori : ' + fch.name), h('div', { class:'hint' }, fav[1] + ' combats'))) : null),
@@ -336,26 +338,93 @@ function showBracketRO(d) {
 }
 
 
-// ================================================================ ÉVÉNEMENTS (combats à règles spéciales)
-const EVENTS = [
-  { id:'geants', icon:'🍄', name:'Duel de géants', desc:'Les deux combattants sont géants · 1 vie chacun.', cfg() { return { stocks:1, fighters:[{ kind:'human', slot:0, giant:1e9, stocks:1 }, { kind:'cpu', slot:1, lvl:6, giant:1e9, stocks:1 }] }; } },
-  { id:'objets', icon:'🎁', name:'Pluie d\'objets', desc:'Objets très fréquents · 2 vies.', cfg() { return { stocks:2, itemsOverride:'frequent', fighters:[{ kind:'human', slot:0, stocks:2 }, { kind:'cpu', slot:1, lvl:5, stocks:2 }] }; } },
-  { id:'smash', icon:'💥', name:'Smash immédiat', desc:'Jauge Smash pleine dès le départ · 2 vies.', cfg() { return { stocks:2, fighters:[{ kind:'human', slot:0, stocks:2, smash:100 }, { kind:'cpu', slot:1, lvl:6, stocks:2, smash:100 }] }; } },
-  { id:'sansbouclier', icon:'🚫', name:'Sans bouclier', desc:'Personne ne peut se protéger · 3 vies.', cfg() { return { stocks:3, fighters:[{ kind:'human', slot:0, stocks:3, noShield:true }, { kind:'cpu', slot:1, lvl:5, stocks:3, noShield:true }] }; } },
-  { id:'vitesse', icon:'⚡', name:'Vitesse folle', desc:'Tout le monde court 45 % plus vite · 2 vies.', cfg() { return { stocks:2, fighters:[{ kind:'human', slot:0, stocks:2, spdM:1.45 }, { kind:'cpu', slot:1, lvl:6, stocks:2, spdM:1.45 }] }; } },
-  { id:'melee', icon:'👑', name:'Mêlée royale', desc:'Vous contre 3 CPU · 2 vies.', cfg() { return { stocks:2, fighters:[{ kind:'human', slot:0, stocks:2 }, { kind:'cpu', slot:1, lvl:4, stocks:2, team:1 }, { kind:'cpu', slot:2, lvl:4, stocks:2, team:2 }, { kind:'cpu', slot:3, lvl:4, stocks:2, team:3 }] }; } },
+// ================================================================ ÉVÉNEMENTS À OBJECTIFS ET MÉDAILLES (rotation infinie)
+const EV_TPL = [
+  { id:'kos', icon:'💥', name:'Broyeur', make(t, r) { const n = 2 + Math.min(4, t), lvl = clampN(3 + t + Math.floor(r * 2), 1, 9);
+    return { desc:'Mettre ' + n + ' K.O. en un combat.', cfg:{ stocks:3, fighters:[{ kind:'human', slot:0, stocks:3 }, { kind:'cpu', slot:1, lvl, stocks:3 }] },
+      check:(e, i) => ({ ok:e.kos >= n, txt:e.kos + ' / ' + n + ' K.O.' }) }; } },
+  { id:'time', icon:'⏱️', name:'Éclair', make(t, r) { const s = Math.max(14, 32 - t * 3 - Math.floor(r * 4)), lvl = clampN(2 + t, 1, 9);
+    return { desc:'Gagner en moins de ' + s + ' s.', cfg:{ stocks:2, fighters:[{ kind:'human', slot:0, stocks:2 }, { kind:'cpu', slot:1, lvl, stocks:2 }] },
+      check:(e, i) => ({ ok:i.won && i.time <= s, txt:Math.round(i.time) + ' s / ' + s + ' s' + (i.won ? '' : ' · il faut gagner') }) }; } },
+  { id:'flawless', icon:'🛡️', name:'Sans faute', make(t, r) { const lvl = clampN(3 + t + Math.floor(r * 2), 1, 9);
+    return { desc:'Gagner sans perdre une seule vie.', cfg:{ stocks:2, fighters:[{ kind:'human', slot:0, stocks:2 }, { kind:'cpu', slot:1, lvl, stocks:2 }] },
+      check:(e, i) => ({ ok:i.won && e.deaths === 0, txt:i.won ? (e.deaths === 0 ? '0 vie perdue' : e.deaths + ' vie(s) perdue(s)') : 'il faut gagner' }) }; } },
+  { id:'dmg', icon:'💢', name:'Gros dégâts', make(t, r) { const d = 120 + 50 * t + Math.floor(r * 30), lvl = clampN(3 + Math.floor(t / 2), 1, 9);
+    return { desc:'Infliger ' + d + ' % de dégâts en un combat.', cfg:{ stocks:3, fighters:[{ kind:'human', slot:0, stocks:3 }, { kind:'cpu', slot:1, lvl, stocks:3 }] },
+      check:(e, i) => ({ ok:e.dmg >= d, txt:Math.round(e.dmg) + ' / ' + d + ' % infligés' }) }; } },
+  { id:'combo', icon:'🥊', name:'Enchaînement', make(t, r) { const c = 2 + Math.min(4, Math.floor(t / 2)), lvl = clampN(3 + Math.floor(t / 2), 1, 9);
+    return { desc:'Réussir un combo de ' + c + ' coups de suite.', cfg:{ stocks:3, fighters:[{ kind:'human', slot:0, stocks:3 }, { kind:'cpu', slot:1, lvl, stocks:3 }] },
+      check:(e, i) => ({ ok:e.comboBest >= c, txt:'meilleur combo : x' + (e.comboBest || 0) + ' / x' + c }) }; } },
+  { id:'airs', icon:'🕊️', name:'Roi du ciel', make(t, r) { const n = 4 + 2 * t;
+    return { desc:'Placer ' + n + ' attaques aériennes.', cfg:{ stocks:3, fighters:[{ kind:'human', slot:0, stocks:3 }, { kind:'cpu', slot:1, lvl:4, stocks:3 }] },
+      check:(e, i) => ({ ok:e.airs >= n, txt:e.airs + ' / ' + n + ' attaques aériennes' }) }; } },
+  { id:'specs', icon:'✨', name:'As des spéciaux', make(t, r) { const n = 4 + 2 * t;
+    return { desc:'Placer ' + n + ' attaques spéciales.', cfg:{ stocks:3, fighters:[{ kind:'human', slot:0, stocks:3 }, { kind:'cpu', slot:1, lvl:4, stocks:3 }] },
+      check:(e, i) => ({ ok:e.specs >= n, txt:e.specs + ' / ' + n + ' attaques spéciales' }) }; } },
+  { id:'parry', icon:'🪞', name:'Parade parfaite', make(t, r) { const n = 1 + Math.min(3, Math.floor(t / 2));
+    return { desc:'Réussir ' + n + ' parade' + (n > 1 ? 's' : '') + ' parfaite' + (n > 1 ? 's' : '') + ' (bouclier ouvert juste avant le coup).', cfg:{ stocks:3, fighters:[{ kind:'human', slot:0, stocks:3 }, { kind:'cpu', slot:1, lvl:4, stocks:3 }] },
+      check:(e, i) => ({ ok:e.parries >= n, txt:e.parries + ' / ' + n + ' parade' + (n > 1 ? 's' : '') }) }; } },
+  { id:'charged', icon:'🔮', name:'Chargeur', make(t, r) { const n = 2 + t;
+    return { desc:'Placer ' + n + ' attaque' + (n > 1 ? 's' : '') + ' chargée' + (n > 1 ? 's' : '') + ' (maintenir Attaque).', cfg:{ stocks:3, fighters:[{ kind:'human', slot:0, stocks:3 }, { kind:'cpu', slot:1, lvl:4, stocks:3 }] },
+      check:(e, i) => ({ ok:e.smashes >= n, txt:e.smashes + ' / ' + n + ' attaque' + (n > 1 ? 's' : '') + ' chargée' + (n > 1 ? 's' : '') }) }; } },
+  { id:'lowpct', icon:'🪶', name:'Plume légère', make(t, r) { const p = Math.max(30, 80 - t * 10);
+    return { desc:'Gagner en terminant à moins de ' + p + ' % de dégâts.', cfg:{ stocks:2, fighters:[{ kind:'human', slot:0, stocks:2 }, { kind:'cpu', slot:1, lvl:3, stocks:2 }] },
+      check:(e, i) => ({ ok:i.won && i.pct <= p, txt:i.won ? Math.round(i.pct) + ' % / ' + p + ' %' : 'il faut gagner' }) }; } },
+  { id:'giant', icon:'🍄', name:'Chasseur de géant', make(t, r) { const lvl = clampN(2 + t + Math.floor(r * 2), 1, 9);
+    return { desc:'Vaincre un adversaire géant.', cfg:{ stocks:2, fighters:[{ kind:'human', slot:0, stocks:2 }, { kind:'cpu', slot:1, lvl, stocks:2, giant:1e9 }] },
+      check:(e, i) => ({ ok:i.won, txt:i.won ? 'géant vaincu' : 'il faut gagner' }) }; } },
+  { id:'nospecial', icon:'🚫', name:'Sans spécial', make(t, r) { const lvl = clampN(3 + t, 1, 9);
+    return { desc:'Gagner sans utiliser d\'attaque spéciale.', cfg:{ stocks:2, fighters:[{ kind:'human', slot:0, stocks:2, noSpecial:true }, { kind:'cpu', slot:1, lvl, stocks:2 }] },
+      check:(e, i) => ({ ok:i.won && e.specs === 0, txt:i.won ? (e.specs === 0 ? '0 spécial utilisé' : e.specs + ' spécial(aux) utilisé(s)') : 'il faut gagner' }) }; } },
+  { id:'onelife', icon:'💀', name:'Une seule vie', make(t, r) {
+    return { desc:'Gagner avec une seule vie chacun.', cfg:{ stocks:1, fighters:[{ kind:'human', slot:0, stocks:1 }, { kind:'cpu', slot:1, lvl:clampN(2 + t, 1, 9), stocks:1 }] },
+      check:(e, i) => ({ ok:i.won, txt:i.won ? 'victoire en 1 vie' : 'il faut gagner' }) }; } },
+  { id:'items', icon:'🎁', name:'Pluie d\'objets', make(t, r) { const lvl = clampN(3 + t, 1, 9);
+    return { desc:'Gagner avec des objets très fréquents.', cfg:{ stocks:2, itemsOverride:'frequent', fighters:[{ kind:'human', slot:0, stocks:2 }, { kind:'cpu', slot:1, lvl, stocks:2 }] },
+      check:(e, i) => ({ ok:i.won, txt:i.won ? 'victoire' : 'il faut gagner' }) }; } },
 ];
+const EVENTS = EV_TPL;
+function eventAt(n) {
+  n = Math.max(0, n | 0);
+  const N = EV_TPL.length, block = Math.floor(n / N), pos = n % N;
+  const order = EV_TPL.map((_, k) => k).sort((a, b) => (hashStr('evb' + block + ':' + a) % 997) - (hashStr('evb' + block + ':' + b) % 997));
+  const tpl = EV_TPL[order[pos]], tier = Math.floor(n / 4), r = mulberry(hashStr('pokesmash-event-' + n))();
+  const e = tpl.make(tier, r);
+  return Object.assign({ n, tier, icon:tpl.icon, name:tpl.name, medals:1 + (tier >= 2 ? 1 : 0) + (tier >= 6 ? 1 : 0) }, e);
+}
 function startEvent(ev) {
-  const c = ev.cfg(), chars = c.fighters.map(() => randomForm());
-  const cfg = { mode:'versus', stage:-1, stocks:c.stocks, itemsOverride:c.itemsOverride || null,
+  const c = ev.cfg, chars = c.fighters.map(() => randomForm());
+  const cfg = { mode:'eventobj', eventN:ev.n, stage:-1, stocks:c.stocks, itemsOverride:c.itemsOverride || null,
     fighters:c.fighters.map((f, i) => Object.assign({ char:chars[i], shiny:Math.random() < .05 }, f)) };
   launchMatch(cfg);
 }
+function eventEnd() {
+  const cfg = G.cfg, ev = eventAt(cfg.eventN || 0), e = G.ev || {}, p = G.fighters[0];
+  const info = { won:G.winner === 0, time:G.time || 0, pct:p ? p.pct : 0, stocks:p ? Math.max(0, p.stocks) : 0 };
+  const res = ev.check(e, info);
+  const advance = () => { STATS.eventIdx = ev.n + 1; if (!GUEST) saveStats(); showEvents(); };
+  if (res.ok) {
+    const gain = ev.medals;
+    if (!GUEST) { STATS.medals = (STATS.medals || 0) + gain; STATS.events = (STATS.events || 0) + 1; STATS.eventIdx = ev.n + 1; checkAchv(); saveStats(); }
+    sfx('item');
+    endOverlay('🏅 Objectif réussi !', ev.icon + ' ' + ev.name + ' — ' + res.txt + ' · +' + gain + ' médaille' + (gain > 1 ? 's' : '') + ' 🏅' + (GUEST ? ' (non enregistrées en invité)' : ' · total : ' + (STATS.medals || 0) + ' 🏅'),
+      btn('Événement suivant ▶', advance, 'big go'), btn('Menu principal', showMenu));
+  } else {
+    endOverlay('🎯 Objectif manqué…', ev.icon + ' ' + ev.name + ' — ' + res.txt + (GUEST ? ' · mode invité : rien n\'est enregistré' : ''),
+      btn('Réessayer', () => startEvent(ev), 'big'), btn('⏭ Passer au suivant', advance), btn('Menu principal', showMenu));
+  }
+}
 function showEvents() {
-  show(false, h('div', { class:'title sm' }, '🎪 Événements'),
-    h('div', { class:'hint' }, 'Des combats à règles spéciales, avec des Pokémon tirés au hasard.'),
-    h('div', { class:'routes' }, EVENTS.map(ev => h('button', { class:'route', onclick() { sfx('ui'); startEvent(ev); } }, h('div', { class:'ri' }, ev.icon), h('b', null, ev.name), h('div', { class:'hint' }, ev.desc)))),
-    h('div', { class:'row' }, btn('← Menu', showMenu, 'big')));
+  G.scene = 'menu';
+  const cur = eventAt(STATS.eventIdx || 0), nxt = [1, 2, 3].map(k => eventAt(cur.n + k));
+  show(false, h('div', { class:'title sm' }, '🎪 Événements à objectifs'),
+    h('div', { class:'sub' }, '🏅 Médailles : ' + (STATS.medals || 0) + ' · Événements réussis : ' + (STATS.events || 0) + (GUEST ? ' · mode invité : rien n\'est enregistré' : '')),
+    h('div', { class:'panel txt' }, h('b', null, cur.icon + ' Événement n°' + (cur.n + 1) + ' — ' + cur.name), h('div', null, cur.desc),
+      h('div', { class:'hint' }, 'Difficulté : ' + '★'.repeat(Math.min(5, 1 + Math.floor(cur.tier / 2))) + ' · Récompense : ' + cur.medals + ' 🏅')),
+    h('div', { class:'hint' }, 'Un objectif différent à chaque événement, à l\'infini : réussissez-le pour gagner des médailles, puis l\'événement suivant arrive.'),
+    h('div', { class:'hint' }, 'À venir : ' + nxt.map(x => x.icon + ' ' + x.name).join(' · ')),
+    h('div', { class:'row' }, btn('← Menu', showMenu), btn('⏭ Passer au suivant', () => { STATS.eventIdx = cur.n + 1; if (!GUEST) saveStats(); showEvents(); }),
+      btn('Combattre !', () => startEvent(cur), 'big go')));
 }
 
 // ================================================================ MODE CLASSIC (6 combats puis un boss)
@@ -476,21 +545,55 @@ async function showLeaderboard() {
   const local = h('div', { class:'panel txt' }, mch && M.best > 0
     ? h('div', { class:'favrow' }, portraitEl(mch, false, 'sp'), h('div', null, h('b', null, 'Meilleure série : ' + M.best + ' victoire' + (M.best > 1 ? 's' : '') + ' d\'affilée'), h('div', { class:'hint' }, 'Pokémon : ' + mch.name + ' · série actuelle : ' + (M.streak || 0) + ' — gagnez des combats d\'affilée avec le même Pokémon pour monter.')))
     : h('div', { class:'hint' }, 'Aucune série en cours : gagnez des combats d\'affilée avec un seul et même Pokémon. Votre Pokémon et votre série s\'afficheront ici.'));
-  const eBox = h('div', { class:'panel txt' }, h('div', { class:'hint' }, 'Chargement du classement en ligne…'));
-  const mBox = h('div', { class:'panel txt' }, h('div', { class:'hint' }, 'Chargement du classement en ligne…'));
+  const flt = { q:'', cat:'all', char:'' };
+  let data = null, fail = false;
+  const eBox = h('div', null), mBox = h('div', null), count = h('div', { class:'hint' });
+  const eWrap = h('div', { class:'panel txt' }, h('b', null, 'Classement Elo'), eBox);
+  const mWrap = h('div', { class:'panel txt' }, h('b', null, 'Classement maîtrise'), mBox);
+  const curEv = eventAt(STATS.eventIdx || 0);
+  const medWrap = h('div', { class:'panel txt' }, h('b', null, '🏅 Médailles d\'événements : ' + (STATS.medals || 0)),
+    h('div', { class:'hint' }, 'Événements réussis : ' + (STATS.events || 0) + ' · Prochain objectif : ' + curEv.icon + ' ' + curEv.name + ' — ' + curEv.desc),
+    GUEST ? h('div', { class:'hint' }, 'Mode invité : les médailles ne sont pas enregistrées.') : null);
+  const chSel = h('select', { style:'padding:6px 10px;border-radius:8px', onchange() { flt.char = this.value; draw(); } }, h('option', { value:'' }, 'Tous les Pokémon'));
+  const qInp = h('input', { type:'search', class:'search', placeholder:'🔎 Filtrer par pseudo…', oninput() { flt.q = this.value; draw(); } });
+  const catSel = h('select', { style:'padding:6px 10px;border-radius:8px', onchange() { flt.cat = this.value; draw(); } },
+    h('option', { value:'all' }, 'Tous les classements'), h('option', { value:'elo' }, 'Elo en ligne'), h('option', { value:'mastery' }, 'Maîtrise Pokémon'), h('option', { value:'medals' }, 'Médailles (local)'));
+  const fill = (el, arr, fmt) => {
+    el.innerHTML = '';
+    if (!arr || !arr.length) { el.appendChild(h('div', { class:'hint' }, data ? 'Aucun joueur ne correspond à ce filtre.' : 'Aucun joueur classé pour l\'instant.')); return; }
+    arr.forEach((e, i) => el.appendChild(h('div', null, h('b', null, (i + 1) + '. ' + e.user), ' — ' + fmt(e))));
+  };
+  const draw = () => {
+    eWrap.style.display = flt.cat === 'mastery' || flt.cat === 'medals' ? 'none' : '';
+    mWrap.style.display = flt.cat === 'elo' || flt.cat === 'medals' ? 'none' : '';
+    medWrap.style.display = flt.cat === 'medals' ? '' : 'none';
+    chSel.style.display = flt.cat === 'elo' || flt.cat === 'medals' ? 'none' : '';
+    if (fail) {
+      eBox.innerHTML = ''; mBox.innerHTML = '';
+      eBox.appendChild(h('div', { class:'hint' }, 'Serveur indisponible ou hors ligne : le classement Elo s\'affiche dès que le serveur du jeu répond. Connectez-vous pour y figurer.'));
+      mBox.appendChild(h('div', { class:'hint' }, 'Classement en ligne indisponible hors ligne.')); count.textContent = ''; return;
+    }
+    if (!data) { count.textContent = 'Chargement du classement en ligne…'; eBox.innerHTML = ''; mBox.innerHTML = ''; eBox.appendChild(h('div', { class:'hint' }, 'Chargement…')); mBox.appendChild(h('div', { class:'hint' }, 'Chargement…')); return; }
+    const q = flt.q.trim().toLowerCase(), match = e => !q || String(e.user || '').toLowerCase().includes(q);
+    const elo = (data.elo || []).filter(match), mas = (data.mastery || []).filter(e => match(e) && (!flt.char || e.char === flt.char));
+    fill(eBox, elo, e => (e.elo || 1000) + ' Elo');
+    fill(mBox, mas, e => { const c = e.char && CHAR_BY_ID[e.char] !== undefined ? CHARS[CHAR_BY_ID[e.char]] : null; return (c ? c.name : (e.char || '?')) + ' · ' + e.best + ' victoire' + (e.best > 1 ? 's' : '') + ' d\'affilée'; });
+    count.textContent = 'Résultat du filtre : ' + (flt.cat === 'elo' ? elo.length + ' joueur(s) Elo' : flt.cat === 'mastery' ? mas.length + ' joueur(s) maîtrise' : flt.cat === 'medals' ? 'médailles locales' : elo.length + ' joueur(s) Elo · ' + mas.length + ' joueur(s) maîtrise') + (flt.q.trim() ? ' pour « ' + flt.q.trim() + ' »' : '');
+  };
   show(false, h('div', { class:'title sm' }, '🏆 Classement'),
     h('div', { class:'sub' }, '👑 Maîtrise Pokémon (votre meilleure série de victoires avec un seul Pokémon)'), local,
     h('div', { class:'panel txt' }, h('b', null, '🎯 Votre Elo local : ' + (STATS.elo || 1000)), h('div', { class:'hint' }, 'Le match classé se lance depuis le menu En ligne : recherche de 5 s, puis bot de niveau 5 à 9. Plus le bot est fort, plus la victoire rapporte d\'Elo et moins la défaite en coûte.')),
-    h('div', { class:'sub' }, '🌐 Elo en ligne (combats en ligne, compte requis)'),
-    h('div', { class:'panel txt' }, h('b', null, 'Classement Elo')), eBox,
-    h('div', { class:'panel txt' }, h('b', null, 'Classement maîtrise')), mBox,
+    h('div', { class:'sub' }, '🌐 Classement en ligne (compte requis) — filtres'),
+    h('div', { class:'row', style:'flex-wrap:wrap;justify-content:center' }, qInp, catSel, chSel), count,
+    eWrap, mWrap, medWrap,
     h('div', { class:'row' }, btn('← Menu', showMenu, 'big')));
-  const fill = (el, arr, fmt) => { el.innerHTML = ''; if (!arr || !arr.length) { el.appendChild(h('div', { class:'hint' }, 'Aucun joueur classé pour l\'instant.')); return; } arr.forEach((e, i) => el.appendChild(h('div', null, h('b', null, (i + 1) + '. ' + e.user), ' — ' + fmt(e)))); };
+  draw();
   try {
-    const r = await pubFetch('/api/leaderboard'), j = await r.json();
-    fill(eBox, j.elo, e => (e.elo || 1000) + ' Elo');
-    fill(mBox, j.mastery, e => { const c = e.char && CHAR_BY_ID[e.char] !== undefined ? CHARS[CHAR_BY_ID[e.char]] : null; return (c ? c.name : (e.char || '?')) + ' · ' + e.best + ' victoire' + (e.best > 1 ? 's' : '') + ' d\'affilée'; });
-  } catch (e) { eBox.innerHTML = ''; eBox.appendChild(h('div', { class:'hint' }, 'Serveur indisponible ou hors ligne : le classement Elo s\'affiche dès que le serveur du jeu répond. Connectez-vous pour y figurer.')); mBox.innerHTML = ''; mBox.appendChild(h('div', { class:'hint' }, 'Classement en ligne indisponible hors ligne.')); }
+    const r = await pubFetch('/api/leaderboard'), j = await r.json(); data = j; fail = false;
+    const ids = [...new Set((data.mastery || []).map(e => e.char).filter(id => id && CHAR_BY_ID[id] !== undefined))];
+    for (const id of ids) chSel.appendChild(h('option', { value:id }, CHARS[CHAR_BY_ID[id]].name));
+  } catch (e) { fail = true; }
+  draw();
 }
 
 // ================================================================ MATCH CLASSÉ : 5 s de recherche, puis bot niveau 5 à 9 (Elo selon la difficulté)

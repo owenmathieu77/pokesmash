@@ -322,20 +322,28 @@ const SIZES = {
 };
 const STYLES = { fast:{ d:.9, t:.85, b:1, spd:1.05 }, bal:{ d:1, t:1, b:1, spd:1 }, heavy:{ d:1.2, t:1.15, b:1, spd:.95 }, reach:{ d:1, t:1.05, b:1.2, spd:1 } };
 
+// Coups légers (jab, tilt, aériens rapides) : peu de recul pour enchaîner plusieurs coups avant d'éjecter, comme dans Smash.
 const NORMALS = {
-  jab:   { dur:.30, hs:.06, he:.17, dmg:5,  base:170, gr:2.4, ang:40,  box:{x:10, y:-48, w:50, h:36}, anim:['Attack','Strike','Swing'], next:'jab2', cancel:true },
-  jab2:  { dur:.28, hs:.05, he:.15, dmg:4,  base:160, gr:2.2, ang:45,  box:{x:10, y:-46, w:54, h:34}, anim:['Strike','Attack','Swing'], next:'jab3', cancel:true },
-  jab3:  { dur:.40, hs:.09, he:.22, dmg:7,  base:250, gr:3.3, ang:38,  box:{x:10, y:-48, w:64, h:38}, anim:['Swing','Strike','Attack'], cancel:true },
-  ftilt: { dur:.40, hs:.10, he:.26, dmg:9,  base:230, gr:3.3, ang:35,  box:{x:12, y:-50, w:64, h:34}, anim:['Strike','Attack','Swing'], chg:true, cancel:true },
-  utilt: { dur:.38, hs:.08, he:.26, dmg:8,  base:250, gr:3.3, ang:88,  box:{x:-22,y:-100,w:60,h:58}, anim:['Swing','Attack','Strike'], chg:true, cancel:true },
-  dtilt: { dur:.34, hs:.06, he:.20, dmg:7,  base:210, gr:2.8, ang:32,  box:{x:8,  y:-24, w:62, h:24}, anim:['Strike','Attack','Swing'], chg:true, cancel:true },
-  dash:  { dur:.46, hs:.06, he:.30, dmg:8,  base:220, gr:3.0, ang:42,  box:{x:6,  y:-48, w:56, h:40}, anim:['Attack','Strike','Swing'], lunge:{ t1:.30, vx:430 }, cancel:true },
-  nair:  { dur:.36, hs:.05, he:.26, dmg:7,  base:190, gr:2.9, ang:50,  box:{x:-36,y:-62, w:72, h:66}, anim:['Rotate','Attack','Swing'], cancel:true },
-  fair:  { dur:.42, hs:.10, he:.24, dmg:10, base:250, gr:3.7, ang:38,  box:{x:8,  y:-56, w:58, h:42}, anim:['Strike','Attack','Swing'], cancel:true },
-  bair:  { dur:.40, hs:.08, he:.24, dmg:11, base:260, gr:3.8, ang:36,  box:{x:-66,y:-56, w:56, h:42}, anim:['Swing','Strike','Attack'], flip:true, cancel:true },
-  uair:  { dur:.36, hs:.06, he:.22, dmg:8,  base:230, gr:3.1, ang:88,  box:{x:-26,y:-106,w:52, h:48}, anim:['Swing','Attack'], cancel:true },
-  dair:  { dur:.46, hs:.12, he:.28, dmg:9,  base:230, gr:3.0, ang:-72, box:{x:-24,y:-8,  w:48, h:46}, anim:['Attack','Strike'], cancel:true },
+  jab:   { dur:.24, hs:.05, he:.14, dmg:4,  base:120, gr:1.8, ang:42,  box:{x:10, y:-48, w:50, h:34}, anim:['Attack','Strike','Swing'], next:'jab2', cancel:true },
+  jab2:  { dur:.24, hs:.05, he:.14, dmg:4,  base:120, gr:1.8, ang:45,  box:{x:10, y:-46, w:54, h:34}, anim:['Strike','Attack','Swing'], next:'jab3', cancel:true },
+  jab3:  { dur:.38, hs:.08, he:.20, dmg:7,  base:235, gr:3.2, ang:38,  box:{x:10, y:-48, w:64, h:38}, anim:['Swing','Strike','Attack'], cancel:true },
+  ftilt: { dur:.38, hs:.09, he:.24, dmg:9,  base:200, gr:2.9, ang:35,  box:{x:12, y:-50, w:64, h:34}, anim:['Strike','Attack','Swing'], chg:true, cancel:true },
+  utilt: { dur:.34, hs:.07, he:.22, dmg:7,  base:165, gr:2.3, ang:88,  box:{x:-22,y:-100,w:60,h:58}, anim:['Swing','Attack','Strike'], chg:true, cancel:true },
+  dtilt: { dur:.32, hs:.06, he:.18, dmg:6,  base:155, gr:2.1, ang:30,  box:{x:8,  y:-24, w:62, h:24}, anim:['Strike','Attack','Swing'], chg:true, cancel:true },
+  dash:  { dur:.44, hs:.06, he:.28, dmg:8,  base:200, gr:2.7, ang:42,  box:{x:6,  y:-48, w:56, h:40}, anim:['Attack','Strike','Swing'], lunge:{ t1:.30, vx:430 }, cancel:true },
+  nair:  { dur:.32, hs:.05, he:.24, dmg:6,  base:140, gr:2.0, ang:50,  box:{x:-36,y:-62, w:72, h:66}, anim:['Rotate','Attack','Swing'], cancel:true },
+  fair:  { dur:.40, hs:.09, he:.22, dmg:9,  base:200, gr:2.8, ang:38,  box:{x:8,  y:-56, w:58, h:42}, anim:['Strike','Attack','Swing'], cancel:true },
+  bair:  { dur:.38, hs:.08, he:.22, dmg:11, base:255, gr:3.7, ang:36,  box:{x:-66,y:-56, w:56, h:42}, anim:['Swing','Strike','Attack'], flip:true, cancel:true },
+  uair:  { dur:.32, hs:.05, he:.20, dmg:7,  base:165, gr:2.4, ang:88,  box:{x:-26,y:-106,w:52, h:48}, anim:['Swing','Attack'], cancel:true },
+  dair:  { dur:.44, hs:.11, he:.26, dmg:9,  base:210, gr:2.9, ang:-72, box:{x:-24,y:-8,  w:48, h:46}, anim:['Attack','Strike'], cancel:true },
 };
+const NORMAL_KEYS = ['jab', 'jab2', 'jab3', 'ftilt', 'utilt', 'dtilt', 'dash', 'nair', 'fair', 'bair', 'uair', 'dair'];
+// Profils de coups par Pokémon : 0 équilibré, 1 combo (plus rapide, moins de recul), 2 puissance (plus fort, plus lent).
+const MOVE_PROFILES = [
+  { dmgM:1,    baseM:1,    durM:1 },
+  { dmgM:.9,   baseM:.86,  durM:.92 },
+  { dmgM:1.15, baseM:1.14, durM:1.08 },
+];
 // Armes tenues (objets) : épée laser et marteau
 const WEAPONS = {
   sword:  { dur:.36, hs:.08, he:.22, dmg:12, base:280, gr:3.6, ang:35, box:{x:6, y:-70, w:120, h:54}, anim:['Swing','Strike','Attack'] },
@@ -407,6 +415,12 @@ function buildChar(row, idx) {
     return m;
   };
   for (const k in NORMALS) ch.moves[k] = mk(NORMALS[k], st.b);
+  const prof = MOVE_PROFILES[hashStr(id + 'mv') % MOVE_PROFILES.length];
+  for (const k of NORMAL_KEYS) {
+    const m = ch.moves[k];
+    m.dmg = Math.round(m.dmg * prof.dmgM * 10) / 10; m.base *= prof.baseM; m.gr *= 1 + (prof.baseM - 1) * .8;
+    m.dur *= prof.durM; m.hs *= prof.durM; m.he *= prof.durM; if (m.lunge) m.lunge.t1 *= prof.durM;
+  }
   for (const k in WEAPONS) ch.moves[k] = mk(WEAPONS[k], 1);
   ch.moves.grab = mk(GRAB, 1);
   ch.moves.nb = mk(NB[nb], st.b); ch.moves.nb.anim = ['Shoot','Charge','Attack','Strike'];

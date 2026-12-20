@@ -160,8 +160,8 @@ async function api(req, res, url) {
   if (p === '/api/leaderboard' && m === 'GET') {
     const us = Object.keys(db.users).map(k => db.users[k]);
     return send(res, 200, {
-      elo:us.map(u => ({ user:u.name, elo:u.elo || 1000 })).sort((a2, b2) => b2.elo - a2.elo).slice(0, 20),
-      mastery:us.filter(u => u.mastery && u.mastery.best > 0).map(u => ({ user:u.name, char:u.mastery.char, best:u.mastery.best })).sort((a2, b2) => b2.best - a2.best).slice(0, 20) });
+      elo:us.map(u => ({ user:u.name, elo:u.elo || 1000 })).sort((a2, b2) => b2.elo - a2.elo).slice(0, 100),
+      mastery:us.filter(u => u.mastery && u.mastery.best > 0).map(u => ({ user:u.name, char:u.mastery.char, best:u.mastery.best })).sort((a2, b2) => b2.best - a2.best).slice(0, 100) });
   }
   const a = auth(req);
   if (p === '/api/logout' && m === 'POST') { const h = req.headers.authorization || ''; delete db.sessions[sha(h.slice(7))]; markDirty(); return send(res, 200, { ok:true }); }

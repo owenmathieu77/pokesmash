@@ -95,7 +95,7 @@ const UB_L = { rocket:'Fusée', teleport:'Téléportation', spin:'Tourbillon', f
 const DB_L = { counter:'Contre', mine:'Mine', boost:'Boost', slam:'Onde de choc', reflect:'Réflexion', heal:'Soin', quake:'Séisme' };
 function kitText(ch) { const t = ch.types; return 'Spécial : ' + NB_L[t.nb] + ' · Côté : ' + SB_L[t.sb] + ' · Haut : ' + UB_L[t.ub] + ' · Bas : ' + DB_L[t.db]; }
 function randomForm() {                              // une famille au hasard, plutôt une forme évoluée (parfois une méga ou une fusion légendaire)
-  if (typeof SPECIAL_FORMS === 'function' && Math.random() < .08) { const L = SPECIAL_FORMS(); if (L.length) return CHARS[L[Math.floor(Math.random() * L.length)]]; }
+  if (typeof SPECIAL_FORMS === 'function' && Math.random() < .08) { const L = SPECIAL_FORMS(); if (L.length) return L[Math.floor(Math.random() * L.length)]; }
   const fam = FAMILIES[Math.floor(Math.random() * FAMILIES.length)], last = fam[fam.length - 1], st = Math.random() < .7 ? last : fam[Math.floor(Math.random() * fam.length)];
   return CHAR_BY_ID[st[Math.floor(Math.random() * st.length)]];
 }
@@ -399,6 +399,7 @@ function onMatchEnd() {
   else if (cfg.mode === 'allstar') allstarEnd(G.winner === 0);
   else if (cfg.mode === 'bossrush') bossrushEnd(G.winner === 0);
   else if (cfg.mode === 'ranked') rankedEnd(cfg, G.winner === 0);
+  else if (cfg.mode === 'eventobj') eventEnd();
 }
 
 // ---------------------------------------------------------------- ARCADE
