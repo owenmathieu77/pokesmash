@@ -21,6 +21,12 @@ const NEW_STAGES = [
   { id:'tempete', name:'Cime des nuages', theme:'tempete', bg:['#0a1230','#2a3a6a','#6a7aa8'], top:'#ffffff', body:'#b8c8e8', soft:'#f0f4ff', bounds:{ l:-1400, r:1400, t:-950, b:700 }, spawn:[0, 0],
     plats:[ mainP(-640, 1280, 0, 'cloud'), softP(-500, -150, 220, null, 'cloud'), softP(280, -150, 220, null, 'cloud'), softP(-110, -290, 220, null, 'cloud'), softP(-980, -290, 160, { x0:-980, ax:80, sp:.6 }, 'cloud'), softP(820, -290, 160, { x0:820, ax:-80, sp:.6 }, 'cloud') ] },
 ];
+// deux décors changent de plateformes en cours de combat
+const MORPH_ALT = {
+  dojo: { names:['Aube au dojo', 'Crépuscule au dojo'], plats:[ mainP(-560, 1120, 0, 'wood'), softP(-520, -160, 180, { x0:-520, ax:150, sp:.7 }, 'wood'), softP(340, -160, 180, { x0:340, ax:-150, sp:.7 }, 'wood'), softP(-90, -300, 200, null, 'wood'), softP(-880, -250, 150, null, 'wood'), softP(730, -250, 150, null, 'wood') ] },
+  usine: { names:['Ligne A', 'Ligne B'], plats:[ mainP(-600, 1200, 0, 'steel'), mainP(-1040, 300, -120, 'steel'), mainP(740, 300, -120, 'steel'), softP(-480, -150, 190, null, 'metal'), softP(290, -150, 190, null, 'metal'), softP(-95, -300, 190, null, 'metal'), softP(-960, -300, 150, null, 'metal'), softP(810, -300, 150, null, 'metal') ] },
+};
+for (const st of NEW_STAGES) if (MORPH_ALT[st.id]) { st.morphAlt = MORPH_ALT[st.id].plats; st.morphNames = MORPH_ALT[st.id].names; st.morphT = 15; }
 for (const st of NEW_STAGES) STAGES.push(st);
 
 // ---------------------------------------------------------------- DOJO CÉLESTE (aube sur les montagnes, torii, pétales de cerisier)

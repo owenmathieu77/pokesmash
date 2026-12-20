@@ -1284,7 +1284,7 @@ function makeFighter(idx, ch, kind, lvl, sp, x, y, stocks) {
     grounded:true, onSoft:false, plat:null, airJumps:ch.air, dropT:0, inv:1.2, move:null, mname:'', mt:0,
     hitSet:null, fired:false, usedRec:false, cds:{ nb:0, sb:0, db:0 }, hurtT:0, dead:0, fast:false, shield:100,
     tal:talentsOf(ch), arch:archIdOf(ch), talCd:0, archCd:0, efT:0, assT:0, armorT:0, frenzyT:0, charging:0, boss:false, phase:0, calm:0, comboN:0, comboT:0, mom:0, slowT:0, xj:false, focusT:0, still:0, hidden:false, noShield:false, noSpecial:false, spdM:1, evoShift:0, team:-1, status:null, statusT:0, statusTick:0, charge:0, cm:1, atkHold:0, ledge:null, ledgeT:0, ledgeCd:0, baseCh:null, baseSp:null, evoPre:false, dmgM:1, ult:0, ultReady:false, ultDef:null, ultF:{}, buff:0, haste:0, barrier:0, star:0, held:null, uses:0, giant:0, regen:0, jumpB:0, coyote:0, frozen:0, shiny:false, buf:{}, holdT:0, holdTarget:null, heldBy:null, stunT:0, dodgeV:0, lastRe:0, teled:false, teleDir:null, ghost:0,
-    megaOn:false, at:0, akey:'', ai:kind === 'cpu' ? { cool:.6, jc:0, react:.2, shT:0, hold:0 } : null, netIn:blank(), countered:false,
+    megaOn:false, techWin:0, jumpCut:0, at:0, akey:'', ai:kind === 'cpu' ? { cool:.6, jc:0, react:.2, shT:0, hold:0 } : null, netIn:blank(), countered:false,
   };
 }
 
@@ -1308,6 +1308,16 @@ function launch(victim, att, dmg, base, gr, ang, dirSign, px, py, quiet) {
   victim.frozen = 0;
   const r = ang * Math.PI / 180;
   let vx = Math.cos(r) * dirSign * kb, vy = -Math.sin(r) * kb;
+  if (!quiet) {                                        // DI : le stick perpendiculaire à l'envoi dévie un peu la trajectoire
+    const vi = victim.kind === 'human' ? (G.localIn[victim.slot] || blank()) : victim.kind === 'remote' ? victim.netIn : null;
+    if (vi) {
+      const sx = (vi.right ? 1 : 0) - (vi.left ? 1 : 0), sy = (vi.up ? 1 : 0) - (vi.down ? 1 : 0);
+      if (sx || sy) {
+        const sp = Math.hypot(vx, vy) || 1, ux = vx / sp, uy = vy / sp, dot = clamp((sx * -uy + sy * ux) * .17, -.17, .17);
+        vx += -uy * dot * sp; vy += ux * dot * sp;
+      }
+    }
+  }
   if (victim.grounded && vy > 0) vy = -vy * .4;
   victim.vx = vx; victim.vy = vy; victim.grounded = false; victim.state = 'hurt'; victim.st = 0;
   victim.hurtT = clamp(kb / 1700, .16, .7); victim.move = null; victim.face = -dirSign; victim.heldBy = null; victim.lastHit = att.idx;
@@ -1356,6 +1366,14 @@ function applyHit(victim, att, dmg, base, gr, ang, dirSign, px, py, spec) {
     return;
   }
   if (victim.state === 'shield') {
+    if (victim.st <= .1 && victim.shield > 8 && !spec) {   // parade parfaite : bouclier ouvert juste avant le coup
+      victim.shield = Math.min(100, victim.shield + 10); victim.st = .11;
+      fxSparks(px, py, '#ffffff', 14, 320); fxSparks(victim.x, victim.y - victim.ch.h / 2, '#ffe45a', 10, 220);
+      fxText(victim.x, victim.y - victim.ch.h - 16, '✨ PARADE !', '#ffe45a'); fxSfx('shield'); G.hitstop = Math.max(G.hitstop, .09);
+      if (att && att.state === 'attack' && att.move) { att.vx -= dirSign * 260; att.mt = Math.max(att.mt, att.move.dur * .7); }
+      statTech(victim, 'parries');
+      return;
+    }
     victim.shield -= dmg * 1.3 + 4;
     victim.vx += dirSign * 150; if (att.state === 'attack') att.vx -= dirSign * 90;
     fxSparks(px, py, '#9fd8ff', 6, 160); fxSfx('shield');
@@ -1443,6 +1461,10 @@ function fireMove(f, m) {
 function stepFighter(f, inp, dt) {
   const ch = f.ch;
   f.inv = Math.max(0, f.inv - dt); f.ledgeCd = Math.max(0, f.ledgeCd - dt); f.atkHold = inp.atk ? f.atkHold + dt : 0; f.st += dt; f.dropT = Math.max(0, f.dropT - dt); f.fast = false;
+  // tech / annulation au sol : appuyer bouclier, saut ou attaque juste avant d'atterrir
+  if (inp.pShield || inp.pJump || inp.pAttack) f.techWin = .16; else f.techWin = Math.max(0, f.techWin - dt);
+  // petit saut : relâcher Saut pendant la montée coupe le saut
+  if (f.jumpCut > 0) { f.jumpCut -= dt; if (!inp.jmp && f.vy < -140) { f.vy *= .52; f.jumpCut = 0; } }
   for (const k in f.cds) f.cds[k] = Math.max(0, f.cds[k] - dt);
   if (SET.game.evo !== 'off' && !f.noEvo && G.hitstop <= 0 && ['free', 'hurt', 'attack', 'shield', 'stun', 'dodge'].includes(f.state)) {
     const e = evoInfo(f);
@@ -1517,7 +1539,7 @@ function stepFighter(f, inp, dt) {
     case 'shield':
       f.vx = approach(f.vx, 0, 3000 * dt); f.shield -= 22 * dt;
       if (inp.pAttack) { startMove(f, ch.moves.grab, 'grab', inp); break; }
-      if (inp.pJump) { f.state = 'free'; f.vy = -ch.jump; f.grounded = false; fxSfx('jump'); break; }
+      if (inp.pJump) { f.state = 'free'; f.vy = -ch.jump; f.jumpCut = .11; f.grounded = false; fxSfx('jump'); break; }
       if (inp.pLeft || inp.pRight) { f.state = 'dodge'; f.st = 0; f.dodgeV = (inp.pRight ? 1 : -1) * 340; f.inv = .34; break; }
       if (inp.pDown) { f.state = 'dodge'; f.st = 0; f.dodgeV = 0; f.inv = .34; break; }
       if (f.shield <= 0) shieldBreak(f); else if (!inp.shield) { f.state = 'free'; f.st = 0; }
@@ -1553,7 +1575,7 @@ function stepLedge(f, inp, dt) {
   const L = f.ledge, p = L && L.p; if (!p) { f.state = 'free'; return; }
   f.vx = f.vy = 0; f.ledgeT += dt; f.grounded = false;
   f.x = p.x + (L.side < 0 ? -f.ch.w * .15 : p.w + f.ch.w * .15); f.y = p.y + f.ch.h * .95;
-  if (f.ledgeT < 1.2) f.inv = Math.max(f.inv, .05);
+  if (f.ledgeT < .55) f.inv = Math.max(f.inv, .05);
   const side = L.side, toward = side < 0 ? inp.right : inp.left, away = side < 0 ? inp.left : inp.right;
   const climb = atk => {
     leaveLedge(f); f.x = p.x + (side < 0 ? 38 : p.w - 38); f.y = p.y; f.grounded = true; f.plat = p; f.face = -side; f.inv = Math.max(f.inv, atk ? .45 : .55); f.state = 'free'; f.st = 0; f.ledgeCd = .5;
@@ -1575,7 +1597,7 @@ function stepFree(f, inp, dt) {
   else f.vx = approach(f.vx, 0, (f.grounded ? 2200 : 300) * dt);
   if (inp.shield && f.grounded && f.shield > 8 && !f.noShield) { f.state = 'shield'; f.st = 0; fxSfx('shield'); return; }
   if (inp.pJump) {
-    if (f.grounded || f.coyote > 0) { f.vy = -ch.jump * (f.haste > 0 ? 1.08 : 1); f.grounded = false; f.coyote = 0; fxSfx('jump'); fxSparks(f.x, f.y, '#ffffff', 4, 90); }
+    if (f.grounded || f.coyote > 0) { f.vy = -ch.jump * (f.haste > 0 ? 1.08 : 1); f.jumpCut = .11; if (Math.abs(f.vx) > spd * .75) f.vx *= 1.16; f.grounded = false; f.coyote = 0; fxSfx('jump'); fxSparks(f.x, f.y, '#ffffff', 4, 90); }
     else if (f.airJumps > 0) { f.airJumps--; f.vy = -ch.jump * .9; fxSfx('jump'); fxSparks(f.x, f.y, '#ffffff', 6, 120); }
     else if (f.xj) { f.xj = false; f.vy = -ch.jump * .85; fxSfx('jump'); fxSparks(f.x, f.y, '#ffe9a8', 8, 140); }
   }
@@ -1684,7 +1706,7 @@ function ko(f) {
 }
 
 function physics(f, dt) {
-  const prevY = f.y;
+  const prevY = f.y, wasAir = !f.grounded, wasState = f.state, prevVy = f.vy;
   if (f.grounded && f.plat && f.plat.dx) f.x += f.plat.dx;
   f.vy += GRAV * (G.gravM || 1) * dt * (f.state === 'hurt' ? .8 : 1);
   const maxFall = f.fast ? 900 : 640;
@@ -1700,7 +1722,18 @@ function physics(f, dt) {
       }
     }
   }
-  if (f.grounded) { f.airJumps = f.ch.air + (f.jumpB > 0 ? 2 : 0); f.usedRec = false; f.coyote = .1; f.xj = hasT(f, 'adapt'); } else f.coyote = Math.max(0, f.coyote - dt);
+  if (f.grounded) {
+    if (wasAir) {
+      if (wasState === 'hurt' && f.techWin > 0 && prevVy > 160) {        // tech : se rattraper au sol
+        f.techWin = 0; f.state = 'free'; f.hurtT = 0; f.st = 0; f.inv = Math.max(f.inv, .4); f.vx *= .35;
+        fxSparks(f.x, f.y, '#ffffff', 12, 220); fxText(f.x, f.y - f.ch.h - 14, '💫 TECH !', '#9fd8ff'); statTech(f, 'techs');
+      } else if (wasState === 'attack' && f.move && f.move.kind !== 'ult' && f.techWin > 0 && f.mt >= (f.move.hs || 0) && f.mt < f.move.dur) {   // annulation au sol : la fin du coup est raccourcie
+        f.techWin = 0; f.mt = Math.max(f.mt, f.move.dur - .05); fxSparks(f.x, f.y, '#ffffff', 6, 180);
+      }
+      if (f.jumpCut) f.jumpCut = 0;
+    }
+    f.airJumps = f.ch.air + (f.jumpB > 0 ? 2 : 0); f.usedRec = false; f.coyote = .1; f.xj = hasT(f, 'adapt');
+  } else f.coyote = Math.max(0, f.coyote - dt);
   const bd = G.stage.bounds;
   if (f.x < bd.l || f.x > bd.r || f.y > bd.b || f.y < bd.t) ko(f);
 }
@@ -1819,6 +1852,8 @@ function startUlt(f) {
   f.ultDef = u; f.ultReady = false; f.ult = 0; f.ultF = {}; f.state = 'attack'; f.move = { kind:'ult', dur:u.dur, anim:['Charge','Attack','Strike','Pose'] };
   f.mname = 'ult'; f.mt = 0; f.st = 0; f.hitSet = new Set(); f.inv = Math.max(f.inv, u.dur + .8); f.vx = 0; f.vy = 0;
   G.hitstop = .9; G.cine = { t:.9, max:.9, name:u.name, color:u.color, idx:f.idx, who:f.ch.name };
+  if (G.net !== 'guest') { G.slow = .55; G.slowK = .35; }       // ralenti de mise en scène sur le Smash final
+  G.banner = { t:1.5, text:'💥 SMASH FINAL !', sub:f.ch.name + ' · ' + u.name };
   fxSfx('ult'); if (G.net === 'host') netEvents.push(['ci', u.name, u.color, f.idx, f.ch.name]);
 }
 const foesOf = f => G.fighters.filter(o => isFoe(f, o) && o.state !== 'dead' && o.stocks > 0);
@@ -2005,6 +2040,16 @@ function stepGame() {
   if (G.cd > 0) { G.cd -= DT; if (G.cd <= 0) G.go = .7; return; }
   if (G.hitstop > 0) { G.hitstop -= DT; return; }
   G.time += DT;
+  if (G.stage.morphAlt) {                                  // décor à transformations : les plateformes changent de disposition
+    G.morphT -= DT;
+    if (G.morphT <= 0) {
+      G.morphT = G.stage.morphT; G.morphI = 1 - G.morphI;
+      const lay = G.morphI ? G.stage.morphAlt : G.stage.plats;
+      G.plats = lay.map(p => Object.assign({}, p, { dx:0, mv:p.mv ? Object.assign({}, p.mv) : null }));
+      G.banner = { t:2.0, text:'🔄 LE DÉCOR SE TRANSFORME !', sub:G.stage.morphNames ? G.stage.morphNames[G.morphI] : '' };
+      fxSfx('boom'); fxShake(6);
+    }
+  }
   for (const p of G.plats) {
     if (p.mv) { const nx = p.mv.x0 + Math.sin(G.time * p.mv.sp) * p.mv.ax; p.dx = nx - p.x; p.x = nx; } else p.dx = 0;
   }
@@ -2349,7 +2394,13 @@ function drawFighter(f) {
   if (f.charge > 0 && f.state === 'attack') {
     const bw = 46, bx = f.x - bw / 2, by = f.y - ch.h - 36;
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 9); ctx.fillStyle = `hsl(${55 - 55 * f.charge},100%,55%)`; ctx.fillRect(bx, by, bw * f.charge, 5);
-    if (f.charge >= .99) { ctx.fillStyle = '#fff'; ctx.font = 'bold 10px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('MAX', f.x, by - 4); }
+    if (f.charge >= .99) {
+      const tt = performance.now() / 1000;
+      if (QUAL) glow(f.x + f.face * 12, f.y - ch.h * .55, 26, 'rgba(255,215,90,.55)');
+      ctx.fillStyle = '#ffe45a'; ctx.font = 'bold 11px system-ui,sans-serif'; ctx.textAlign = 'center';
+      for (let i = 0; i < 3; i++) { const a2 = tt * 7 + i * 2.1; ctx.fillText('✦', f.x + Math.cos(a2) * 16, by - 8 + Math.sin(a2) * 6); }
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px system-ui,sans-serif'; ctx.fillText('MAX', f.x, by - 4);
+    }
   }
   if (f.state === 'stun' && f.frozen > 0) { ctx.fillStyle = 'rgba(150,230,255,.55)'; ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(f.x - ch.w * .62, f.y - ch.h * 1.05, ch.w * 1.24, ch.h * 1.1, 8); ctx.fill(); ctx.stroke(); }
   if (gs !== 1) ctx.restore();
@@ -2363,6 +2414,16 @@ function drawFighter(f) {
     const rr = ch.h * .62 * (.55 + .5 * clamp(f.shield / 100, 0, 1));
     ctx.fillStyle = tcol(f) + '55'; ctx.strokeStyle = tcol(f);
     ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, cy, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // jauge de bouclier : anneau autour du combattant
+    const sg = clamp(f.shield / 100, 0, 1);
+    ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x, cy, ch.h * .78, -Math.PI * .5, Math.PI * 1.5); ctx.stroke();
+    ctx.strokeStyle = sg > .5 ? '#9fd8ff' : sg > .25 ? '#ffe45a' : '#ff7a6a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(f.x, cy, ch.h * .78, -Math.PI * .5, -Math.PI * .5 + Math.PI * 2 * sg); ctx.stroke(); ctx.lineCap = 'butt';
+  } else if (f.shield < 99.5 && f.state !== 'dead' && f.state !== 'spawn') {
+    // petite barre de bouclier sous les pieds quand il s'use
+    const bw = 30, bx = f.x - bw / 2, by = f.y + 5, sg = clamp(f.shield / 100, 0, 1);
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
+    ctx.fillStyle = sg > .5 ? '#9fd8ff' : sg > .25 ? '#ffe45a' : '#ff7a6a'; ctx.fillRect(bx, by, bw * sg, 3);
   }
   if (f.state === 'attack' && f.move && f.move.hs !== undefined && f.mt >= f.move.hs && f.mt <= f.move.he) {
     const b = f.move.box, bx = f.face > 0 ? f.x + b.x : f.x - b.x - b.w;
@@ -3286,7 +3347,7 @@ let S = null;
 function newSelect(mode) {
   const base = { rule:'normal', mode, stage:-1, stocks:SET.game.stocks, active:0, diff:'normal', q:'', teams:false, ff:false };
   const PK = CHAR_BY_ID['0025'];
-  if (mode === 'arcade') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }];
+  if (mode === 'arcade' || mode === 'classic') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }];
   else if (mode === 'versus') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:SET.game.cpu, char:CHAR_BY_ID['0006'], shiny:false, team:1 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0448'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0094'], shiny:false, team:1 }];
   else if (mode === 'train') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:3, char:CHAR_BY_ID['0143'], shiny:false, team:1 }, { kind:'off', char:PK, shiny:false, team:0 }, { kind:'off', char:PK, shiny:false, team:0 }];
   else if (mode === 'horde') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'off', char:CHAR_BY_ID['0448'], shiny:false, team:0 }];
@@ -3302,7 +3363,7 @@ function showSelect(mode) {
   handsBefore(mode);
   if (mode) { S = newSelect(mode); G.scene = 'menu'; }
   const m = S.mode;
-  const titles = { train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
+  const titles = { classic:'Classic — choisissez votre combattant', train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
   const roster = h('div', { class:'grid' });
   const norm = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const fillGrid = () => {
@@ -3339,7 +3400,7 @@ function showSelect(mode) {
   const favBtn = h('button', { class:'btn small' + (S.favOnly ? ' go' : ''), onclick() { S.favOnly = !S.favOnly; this.classList.toggle('go', S.favOnly); fillGrid(); } }, '★ Favoris seulement');
 
   const cards = S.slots.map((s, i) => {
-    if ((m === 'arcade' && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
+    if (((m === 'arcade' || m === 'classic') && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
     const ch = s.char >= 0 ? CHARS[s.char] : null;
     const online = m === 'host' || m === 'guest';
     const label = s.kind === 'off' ? (online ? 'Libre' : 'Désactivé') : s.kind === 'remote' ? (i === 0 ? 'Hôte' : 'Joueur en ligne') : s.kind === 'cpu' ? 'CPU' : (m === 'guest' ? 'Vous' : (m === 'host' ? 'Vous (hôte)' : 'Humain'));
@@ -3361,7 +3422,7 @@ function showSelect(mode) {
   if (m === 'guest') stageSel.setAttribute('disabled', 'disabled');
   const stockSel = h('select', { onchange() { S.stocks = parseInt(this.value, 10); if (S.mode === 'host') lobbySend(); } },
     ...[1, 2, 3, 4, 5].map(n => h('option', Object.assign({ value:n }, S.stocks === n ? { selected:'selected' } : {}), 'Vies : ' + n)));
-  if (m === 'guest' || m === 'arcade') stockSel.setAttribute('disabled', 'disabled');
+  if (m === 'guest' || m === 'arcade' || m === 'classic') stockSel.setAttribute('disabled', 'disabled');
   const diffSel = (m === 'arcade' || m === 'horde' || (m === 'host' && S.horde)) ? h('select', { onchange() { S.diff = this.value; if (m === 'host') lobbySend(); } },
     ...[['easy', 'Facile'], ['normal', 'Normal'], ['hard', 'Difficile']].map(([v, n]) => h('option', Object.assign({ value:v }, S.diff === v ? { selected:'selected' } : {}), 'Difficulté : ' + n))) : null;
 
@@ -3420,6 +3481,7 @@ function startFromSelect() {
     if (parts.length < 1) return; tourStart(parts, S.tsize, S.stage, S.stocks, false); return;
   }
   if (m === 'arcade') { startArcade(S.slots[0].char >= 0 ? S.slots[0].char : rc(), S.diff, S.slots[0].shiny); return; }
+  if (m === 'classic') { startClassic(S.slots[0].char >= 0 ? S.slots[0].char : BEST_CHAR(), S.slots[0].shiny); return; }
   if (m === 'versus') {
     const fs = [];
     S.slots.forEach((s, i) => { if (s.kind !== 'off') fs.push({ char:s.char >= 0 ? s.char : rc(), shiny:!!s.shiny, noEvo:!!s.lock, kind:s.kind, lvl:s.lvl, slot:i, team:s.team || 0 }); });
@@ -3467,6 +3529,7 @@ function onMatchEnd() {
     NET.broadcast({ t:'end', w:G.winner, wt:G.winTeam, sx:msPack() });
     endOverlay(winnerTitle(w), 'Vous êtes l\'hôte.', btn('Revanche', () => launchMatch(cfg), 'big'), btn('Retour au salon', () => { NET.broadcast({ t:'lobbyback' }); lobbySend(); showSelect(); }), btn('Quitter', showMenu));
   } else if (cfg.mode === 'arcade') arcadeEnd(G.winner === 0);
+  else if (cfg.mode === 'classic') classicEnd(G.winner === 0);
 }
 
 // ---------------------------------------------------------------- ARCADE
@@ -3672,9 +3735,9 @@ function toggleFullscreen() {
 // ================================================================ STATISTIQUES, SUCCÈS ET PROFIL
 const STATS_KEY = 'pokesmash.stats';
 function loadStats() {
-  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, used:{}, achv:{} };
+  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, techs:0, parries:0, classic:0, used:{}, byChar:{}, achv:{} };
   try { Object.assign(d, JSON.parse(localStorage.getItem(STATS_KEY) || '{}')); } catch (e) { /* stockage indisponible */ }
-  d.used = d.used || {}; d.achv = d.achv || {}; return d;
+  d.used = d.used || {}; d.achv = d.achv || {}; d.byChar = d.byChar || {}; return d;
 }
 let STATS = loadStats(), statAcc = 0;
 function saveStats() { try { localStorage.setItem(STATS_KEY, JSON.stringify(STATS)); } catch (e) { /* ignoré */ } accDirty(); }
@@ -3702,6 +3765,9 @@ const ACHV = [
   { id:'train', icon:'🎓', name:'Élève appliqué', desc:'Terminer l\'entraînement guidé', test:s => (s.train || 0) >= 1 },
   { id:'m10', icon:'🎮', name:'Habitué', desc:'Jouer 10 combats', test:s => s.matches >= 10 },
   { id:'h1', icon:'⏱️', name:'Une heure de jeu', desc:'Cumuler 1 h de combat', test:s => s.playMs >= 3600000 },
+  { id:'classic', icon:'🎖️', name:'Mode Classic', desc:'Terminer les 6 combats du mode Classic', test:s => (s.classic || 0) >= 1 },
+  { id:'tech10', icon:'💫', name:'Rattrapage', desc:'Faire 10 techs au sol', test:s => (s.techs || 0) >= 10 },
+  { id:'parry10', icon:'✨', name:'Parade parfaite', desc:'Réussir 10 parades parfaites', test:s => (s.parries || 0) >= 10 },
 ];
 function toast(msg, label, fn) {
   let el = document.getElementById('toast'); if (!el) { el = h('div', { id:'toast' }); document.body.appendChild(el); }
@@ -3716,14 +3782,16 @@ function stat(k, n) { STATS[k] = (STATS[k] || 0) + (n === undefined ? 1 : n); se
 const localHuman = f => !!f && f.kind === 'human' && G.net !== 'guest';
 function statKo(v) {
   if (localHuman(v)) STATS.deaths++;
-  const k = G.fighters[v.lastHit]; if (k && k !== v && localHuman(k)) stat('kos');
+  const k = G.fighters[v.lastHit]; if (k && k !== v && localHuman(k)) { stat('kos'); charStat(k.ch.id).k++; }
 }
 const statUlt = f => { if (localHuman(f)) stat('ults'); };
 const statEvo = f => { if (localHuman(f)) stat('evos'); };
 const statLedge = f => { if (localHuman(f)) stat('ledges'); };
 const statBall = f => { if (localHuman(f)) stat('balls'); };
+const statTech = (f, k) => { if (localHuman(f)) stat(k || 'techs'); };
+const charStat = id => STATS.byChar[id] = STATS.byChar[id] || { m:0, w:0, k:0 };
 function statMatchStart(cfg) {
-  for (const f of G.fighters) if (localHuman(f) && !f.hidden) STATS.used[f.ch.id] = (STATS.used[f.ch.id] || 0) + 1;
+  for (const f of G.fighters) if (localHuman(f) && !f.hidden) { STATS.used[f.ch.id] = (STATS.used[f.ch.id] || 0) + 1; charStat(f.ch.id).m++; }
   if (cfg.mode === 'host') stat('online'); else checkAchv();
   saveStats();
 }
@@ -3732,6 +3800,7 @@ function statMatchEnd() {
   const w = G.fighters[G.winner];
   const won = G.teamMode && G.winTeam >= 0 ? G.fighters.some(f => localHuman(f) && f.team === G.winTeam) : localHuman(w);
   if (won) { stat('wins'); if (w && w.shiny && localHuman(w)) stat('shinyWins'); if (G.teamMode) stat('team'); }
+  if (won) for (const f of G.fighters) if (localHuman(f) && !f.hidden && (!G.teamMode ? f === w : (G.winTeam >= 0 && f.team === G.winTeam))) charStat(f.ch.id).w++;
   saveStats();
 }
 function statTick(dt) {
@@ -3746,7 +3815,10 @@ function showProfile() {
     h('div', { class:'panel' }, h('div', { class:'stats' },
       card('Combats', STATS.matches), card('Victoires', STATS.wins + (STATS.matches ? ' (' + Math.round(100 * STATS.wins / STATS.matches) + ' %)' : '')), card('K.O. infligés', STATS.kos), card('Vies perdues', STATS.deaths),
       card('Ultimes', STATS.ults), card('Évolutions', STATS.evos), card('Temps de jeu', fmt(STATS.playMs)), card('Record Survie', 'vague ' + STATS.hordeBest),
-      card('Arcades terminées', STATS.arcade), card('Tournois gagnés', STATS.tour), card('Défis du jour', STATS.daily), card('Pokémon utilisés', Object.keys(STATS.used).length)),
+      card('Arcades terminées', STATS.arcade), card('Tournois gagnés', STATS.tour), card('Défis du jour', STATS.daily), card('Pokémon utilisés', Object.keys(STATS.used).length),
+      card('Techs au sol', STATS.techs || 0), card('Parades parfaites', STATS.parries || 0), card('Classic terminés', STATS.classic || 0)),
+      h('div', { class:'sub' }, '📊 Statistiques par Pokémon (vos combats)'),
+      h('div', { class:'panel txt' }, ...Object.entries(STATS.byChar).filter(([id]) => CHAR_BY_ID[id] !== undefined).sort((a, b) => b[1].m - a[1].m).slice(0, 8).map(([id, b]) => h('div', null, h('b', null, CHARS[CHAR_BY_ID[id]].name), ' — ' + b.m + ' combat' + (b.m > 1 ? 's' : '') + ' · ' + (b.m ? Math.round(100 * b.w / b.m) : 0) + ' % de victoires · ' + b.k + ' K.O.')), Object.keys(STATS.byChar).length ? null : h('div', { class:'hint' }, 'Jouez un combat pour remplir ce tableau.')),
       fch ? h('div', { class:'favrow' }, portraitEl(fch, false, 'sp'), h('div', null, h('b', null, 'Pokémon favori : ' + fch.name), h('div', { class:'hint' }, fav[1] + ' combats'))) : null),
     h('div', { class:'sub' }, '🏆 Succès : ' + unlocked + ' / ' + ACHV.length),
     h('div', { class:'achgrid' }, ACHV.map(a => h('div', { class:'ach' + (STATS.achv[a.id] ? ' on' : '') }, h('div', { class:'ai' }, STATS.achv[a.id] ? a.icon : '🔒'), h('div', null, h('b', null, a.name), h('div', { class:'hint' }, a.desc))))),
@@ -3986,6 +4058,58 @@ function showBracketRO(d) {
   show(false, h('div', { class:'title sm' }, champ ? '🏆 ' + champ.name + ' remporte le tournoi !' : 'Tournoi à ' + d.size), bracketView(d.rounds, d.cur, champ, getP), h('div', { class:'sub' }, 'L\'hôte lance le prochain match…'), btn('Quitter', showMenu, 'small'));
 }
 
+
+// ================================================================ ÉVÉNEMENTS (combats à règles spéciales)
+const EVENTS = [
+  { id:'geants', icon:'🍄', name:'Duel de géants', desc:'Les deux combattants sont géants · 1 vie chacun.', cfg() { return { stocks:1, fighters:[{ kind:'human', slot:0, giant:1e9, stocks:1 }, { kind:'cpu', slot:1, lvl:6, giant:1e9, stocks:1 }] }; } },
+  { id:'objets', icon:'🎁', name:'Pluie d\'objets', desc:'Objets très fréquents · 2 vies.', cfg() { return { stocks:2, itemsOverride:'frequent', fighters:[{ kind:'human', slot:0, stocks:2 }, { kind:'cpu', slot:1, lvl:5, stocks:2 }] }; } },
+  { id:'smash', icon:'💥', name:'Smash immédiat', desc:'Jauge Smash pleine dès le départ · 2 vies.', cfg() { return { stocks:2, fighters:[{ kind:'human', slot:0, stocks:2, smash:100 }, { kind:'cpu', slot:1, lvl:6, stocks:2, smash:100 }] }; } },
+  { id:'sansbouclier', icon:'🚫', name:'Sans bouclier', desc:'Personne ne peut se protéger · 3 vies.', cfg() { return { stocks:3, fighters:[{ kind:'human', slot:0, stocks:3, noShield:true }, { kind:'cpu', slot:1, lvl:5, stocks:3, noShield:true }] }; } },
+  { id:'vitesse', icon:'⚡', name:'Vitesse folle', desc:'Tout le monde court 45 % plus vite · 2 vies.', cfg() { return { stocks:2, fighters:[{ kind:'human', slot:0, stocks:2, spdM:1.45 }, { kind:'cpu', slot:1, lvl:6, stocks:2, spdM:1.45 }] }; } },
+  { id:'melee', icon:'👑', name:'Mêlée royale', desc:'Vous contre 3 CPU · 2 vies.', cfg() { return { stocks:2, fighters:[{ kind:'human', slot:0, stocks:2 }, { kind:'cpu', slot:1, lvl:4, stocks:2, team:1 }, { kind:'cpu', slot:2, lvl:4, stocks:2, team:2 }, { kind:'cpu', slot:3, lvl:4, stocks:2, team:3 }] }; } },
+];
+function startEvent(ev) {
+  const c = ev.cfg(), chars = c.fighters.map(() => randomForm());
+  const cfg = { mode:'versus', stage:-1, stocks:c.stocks, itemsOverride:c.itemsOverride || null,
+    fighters:c.fighters.map((f, i) => Object.assign({ char:chars[i], shiny:Math.random() < .05 }, f)) };
+  launchMatch(cfg);
+}
+function showEvents() {
+  show(false, h('div', { class:'title sm' }, '🎪 Événements'),
+    h('div', { class:'hint' }, 'Des combats à règles spéciales, avec des Pokémon tirés au hasard.'),
+    h('div', { class:'routes' }, EVENTS.map(ev => h('button', { class:'route', onclick() { sfx('ui'); startEvent(ev); } }, h('div', { class:'ri' }, ev.icon), h('b', null, ev.name), h('div', { class:'hint' }, ev.desc)))),
+    h('div', { class:'row' }, btn('← Menu', showMenu, 'big')));
+}
+
+// ================================================================ MODE CLASSIC (6 combats puis un boss)
+const BEST_CHAR = () => { const e = Object.entries(STATS.used).sort((a, b) => b[1] - a[1])[0]; return e && CHAR_BY_ID[e[0]] !== undefined ? CHAR_BY_ID[e[0]] : CHAR_BY_ID['0025']; };
+function startClassic(ci, shiny) {
+  G.classic = { n:1, total:6, ci, cs:!!shiny, opp:null, os:false, lvl:3, stage:0, items:'normal' };
+  classicIntro();
+}
+function classicIntro() {
+  const K = G.classic, boss = K.n >= K.total;
+  K.opp = boss ? CHAR_BY_ID[BOSSES[Math.floor(Math.random() * BOSSES.length)]] : randomForm();
+  while (K.opp === K.ci) K.opp = randomForm();
+  K.os = Math.random() < .05; K.lvl = clampN(1 + K.n + (boss ? 1 : 0), 1, 9); K.stage = Math.floor(Math.random() * STAGES.length);
+  K.items = boss ? 'rare' : K.n % 2 ? 'normal' : 'frequent';
+  const oc = CHARS[K.opp];
+  show(false, h('div', { class:'title sm' }, boss ? '🎖️ Classic — COMBAT FINAL' : '🎖️ Classic — Combat ' + K.n + ' / ' + K.total),
+    h('div', { class:'versus' }, h('div', null, portraitEl(CHARS[K.ci], K.cs, 'sp'), h('div', null, CHARS[K.ci].name + (K.cs ? ' ✨' : ''))), h('div', { class:'vs' }, 'VS'),
+      h('div', null, portraitEl(oc, K.os, 'sp'), h('div', null, oc.name + (K.os ? ' ✨' : '') + ' (CPU ' + K.lvl + ')'))),
+    h('div', { class:'hint' }, 'Décor : ' + STAGES[K.stage].name + ' · Objets : ' + ({ off:'aucun', rare:'rares', normal:'normaux', frequent:'fréquents' }[K.items]) + ' · 2 vies (le boss en a 3)'),
+    h('div', { class:'row' }, btn('← Abandonner', showMenu), btn('Combattre !', () => {
+      launchMatch({ mode:'classic', stage:K.stage, stocks:2, itemsOverride:K.items || null,
+        fighters:[{ char:K.ci, shiny:K.cs, kind:'human', slot:0, stocks:2 }, { char:K.opp, shiny:K.os, kind:'cpu', lvl:K.lvl, slot:1, stocks:boss ? 3 : 2, big:boss }] });
+    }, 'big go')));
+}
+function classicEnd(won) {
+  const K = G.classic;
+  if (won) {
+    if (K.n >= K.total) { stat('classic'); endOverlay('🎖️ Mode Classic terminé !', 'Vous avez remporté les ' + K.total + ' combats avec ' + CHARS[K.ci].name + ' !', btn('Rejouer', () => startClassic(K.ci, K.cs), 'big'), btn('Menu principal', showMenu)); }
+    else endOverlay('Victoire !', 'Combat ' + K.n + ' / ' + K.total + ' remporté', btn('Continuer', () => { K.n++; classicIntro(); }, 'big go'), btn('Abandonner', showMenu));
+  } else endOverlay('Défaite…', 'Vous vous arrêtez au combat ' + K.n + ' / ' + K.total, btn('Réessayer ce combat', classicIntro, 'big'), btn('Menu principal', showMenu));
+}
 // ================================================================ MUSIQUE PROCÉDURALE (un thème par décor, intensité dynamique)
 const MTHEMES = {
   menu:     { bpm:88,  root:57, sc:[0,2,4,7,9],        prog:[0,5,3,4], mood:'calm' },
@@ -4673,6 +4797,8 @@ function menuSolo() { bmView('Solo', [
   { icon:'🧟', title:'SURVIE', sub:'Vagues infinies · boss', color:'#c2362a', desc:'Résistez à des vagues d\'ennemis de plus en plus forts, un boss toutes les 10 vagues. Seul ou à deux.', fn:() => bmGo(() => showSelect('horde')) },
   { icon:'🥇', title:'TOURNOI', sub:'4, 8 ou 16 participants', color:'#d79a1a', desc:'Un tableau à élimination directe contre des combattants CPU.', fn:() => bmGo(() => showSelect('tour')) },
   { icon:'🎓', title:'ENTRAÎNEMENT', sub:'Leçons guidées · hitboxes', color:'#22b36a', desc:'Un coach vous apprend les bases : déplacements, combos, boucliers, talents. Avec hitboxes, données de frames et cible réglable.', fn:() => bmGo(() => showSelect('train')) },
+  { icon:'🎖️', title:'CLASSIC', sub:'6 combats · boss final', color:'#c2362a', desc:'Le mode Classic de Smash : enchaînez 6 combats puis un boss final, avec des objets.', fn:() => bmGo(() => showSelect('classic')) },
+  { icon:'🎪', title:'ÉVÉNEMENTS', sub:'Géants · smash immédiat · mêlée', color:'#c24ab8', desc:'Des combats à règles loufoques : duel de géants, smash immédiat, sans bouclier, vitesse folle, mêlée royale.', fn:() => bmGo(() => showEvents()) },
   { icon:'📅', title:'DÉFI DU JOUR', sub:'Règle spéciale · classement', color:'#2b9be6', desc:'Un défi différent chaque jour avec une règle spéciale et un classement local.', fn:() => bmGo(() => showDaily()) },
   BM_BACK(showMenu)]); }
 function menuGroup() { bmView('Groupe', [
@@ -5951,6 +6077,12 @@ const NEW_STAGES = [
   { id:'tempete', name:'Cime des nuages', theme:'tempete', bg:['#0a1230','#2a3a6a','#6a7aa8'], top:'#ffffff', body:'#b8c8e8', soft:'#f0f4ff', bounds:{ l:-1400, r:1400, t:-950, b:700 }, spawn:[0, 0],
     plats:[ mainP(-640, 1280, 0, 'cloud'), softP(-500, -150, 220, null, 'cloud'), softP(280, -150, 220, null, 'cloud'), softP(-110, -290, 220, null, 'cloud'), softP(-980, -290, 160, { x0:-980, ax:80, sp:.6 }, 'cloud'), softP(820, -290, 160, { x0:820, ax:-80, sp:.6 }, 'cloud') ] },
 ];
+// deux décors changent de plateformes en cours de combat
+const MORPH_ALT = {
+  dojo: { names:['Aube au dojo', 'Crépuscule au dojo'], plats:[ mainP(-560, 1120, 0, 'wood'), softP(-520, -160, 180, { x0:-520, ax:150, sp:.7 }, 'wood'), softP(340, -160, 180, { x0:340, ax:-150, sp:.7 }, 'wood'), softP(-90, -300, 200, null, 'wood'), softP(-880, -250, 150, null, 'wood'), softP(730, -250, 150, null, 'wood') ] },
+  usine: { names:['Ligne A', 'Ligne B'], plats:[ mainP(-600, 1200, 0, 'steel'), mainP(-1040, 300, -120, 'steel'), mainP(740, 300, -120, 'steel'), softP(-480, -150, 190, null, 'metal'), softP(290, -150, 190, null, 'metal'), softP(-95, -300, 190, null, 'metal'), softP(-960, -300, 150, null, 'metal'), softP(810, -300, 150, null, 'metal') ] },
+};
+for (const st of NEW_STAGES) if (MORPH_ALT[st.id]) { st.morphAlt = MORPH_ALT[st.id].plats; st.morphNames = MORPH_ALT[st.id].names; st.morphT = 15; }
 for (const st of NEW_STAGES) STAGES.push(st);
 
 // ---------------------------------------------------------------- DOJO CÉLESTE (aube sur les montagnes, torii, pétales de cerisier)
@@ -6322,7 +6454,7 @@ function applySnap(m) {
 // ================================================================ LANCEMENT D'UNE PARTIE
 function setupMatch(cfg, si, sps) {
   const def = STAGES[si]; G.stage = Object.assign({ rY:-330 }, def);
-  G.plats = def.plats.map(p => Object.assign({}, p, { dx:0, mv:p.mv ? Object.assign({}, p.mv) : null }));
+  G.plats = def.plats.map(p => Object.assign({}, p, { dx:0, mv:p.mv ? Object.assign({}, p.mv) : null })); G.morphI = 0; G.morphT = def.morphT || 0;
   const n = cfg.fighters.length;
   G.fighters = cfg.fighters.map((fc, i) => {
     const x = def.spawn[0] + (i - (n - 1) / 2) * Math.min(170, 640 / Math.max(1, n - 1));
@@ -6444,7 +6576,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 showTitle();
-window.__pb = { G, SET, HS, getS: () => S, MEGA_OF, MEGAS_OF_FAM, CANON_FORMS, SPECIAL_FORMS, megaEvolve, tryMega, NEW_STAGES, SEA, addXp, weeklyCheck, showSeason, trainTick, talentKey, TAL_ACT, archCmd, archIdOf, typeMult, bossTick, trainInit, RULES, spawnWave, FAVS, favSet, favDel, NEWDEX_SKIPPED, CHARS, CHAR_BY_ID, talentsOf, applyHit, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, lowfx: () => LOWFX, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };
+window.__pb = { G, SET, HS, getS: () => S, MEGA_OF, MEGAS_OF_FAM, CANON_FORMS, SPECIAL_FORMS, megaEvolve, tryMega, NEW_STAGES, SEA, addXp, weeklyCheck, showSeason, trainTick, talentKey, TAL_ACT, archCmd, archIdOf, typeMult, bossTick, trainInit, RULES, spawnWave, FAVS, favSet, favDel, NEWDEX_SKIPPED, CHARS, CHAR_BY_ID, talentsOf, applyHit, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, lowfx: () => LOWFX, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, showEvents, EVENTS, startEvent, startClassic, classicEnd, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };
 
 })();
 </script>
