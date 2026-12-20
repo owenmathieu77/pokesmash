@@ -103,7 +103,7 @@ function spawnWave() {
     const ci = isBoss ? CHAR_BY_ID[HORDE_BOSSES[Math.floor(Math.random() * HORDE_BOSSES.length)]] : randomForm();
     const shiny = Math.random() < .06; void loadSprites(CHARS[ci], shiny);
     const sx = (j % 2 ? 1 : -1) * (360 + j * 50);
-    const nf = makeFighter(idx, CHARS[ci], 'cpu', isBoss ? 9 : lvl, spriteObj[CHARS[ci].id + (shiny ? '*' : '')], sx, G.stage.rY, isBoss ? 3 + (H0 > 2 ? 1 : 0) : 1);
+    const nf = makeFighter(idx, CHARS[ci], 'cpu', isBoss ? 9 : lvl, spriteOf(CHARS[ci], shiny), sx, G.stage.rY, isBoss ? 3 + (H0 > 2 ? 1 : 0) : 1);
     nf.team = 1; nf.shiny = shiny; nf.state = 'spawn'; nf.inv = 1.6; nf.dmgM = (isBoss ? 1.25 : Math.min(1.4, 1 + w * .012)) + .05 * (H0 - 1);
     if (isBoss) { nf.giant = 1e9; nf.maxStocks = 3; nf.boss = true; nf.phase = 1; nf.bt = 6; }
     G.fighters[idx] = nf;

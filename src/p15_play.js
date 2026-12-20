@@ -195,7 +195,7 @@ function drawRuleHud() {
 // ---------------------------------------------------------------- boss de Survie à phases, point faible dans le dos, attaques annoncées
 function minionSpawn() {
   const hid = G.fighters.filter(f => f.team === 1 && f.hidden); if (!hid.length) return;
-  const old = hid[0], ci = randomForm(), nf = makeFighter(old.idx, CHARS[ci], 'cpu', Math.max(2, (G.horde.wave || 1) / 2), spriteObj[CHARS[ci].id], (Math.random() < .5 ? -1 : 1) * 380, G.stage.rY, 1);
+  const old = hid[0], ci = randomForm(), nf = makeFighter(old.idx, CHARS[ci], 'cpu', Math.max(2, (G.horde.wave || 1) / 2), spriteOf(CHARS[ci], false), (Math.random() < .5 ? -1 : 1) * 380, G.stage.rY, 1);
   void loadSprites(CHARS[ci], false); nf.team = 1; nf.state = 'spawn'; nf.inv = 1.2; G.fighters[old.idx] = nf; if (G.net === 'host') netEvents.push(['wv', old.idx, refOf(ci), 0, 0, 0]);
 }
 function bossTick(b, dt) {
