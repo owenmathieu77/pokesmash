@@ -198,11 +198,12 @@ function showFusion(back) {
 let S = null;
 function newSelect(mode) {
   const base = { rule:'normal', mode, stage:-1, stocks:SET.game.stocks, active:0, diff:'normal', q:'', teams:false, ff:false };
-  const PK = CHAR_BY_ID['0025'];
-  if (mode === 'arcade' || mode === 'classic') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }];
-  else if (mode === 'versus') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:SET.game.cpu, char:CHAR_BY_ID['0006'], shiny:false, team:1 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0448'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0094'], shiny:false, team:1 }];
-  else if (mode === 'train') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:3, char:CHAR_BY_ID['0143'], shiny:false, team:1 }, { kind:'off', char:PK, shiny:false, team:0 }, { kind:'off', char:PK, shiny:false, team:0 }];
-  else if (mode === 'horde') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'off', char:CHAR_BY_ID['0448'], shiny:false, team:0 }];
+  const PK = CHAR_BY_ID['0025'], ST = CHAR_BY_ID['0001'];
+  const solo = mode === 'arcade' || mode === 'classic' || mode === 'allstar' || mode === 'bossrush';
+  if (solo) base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }];
+  else if (mode === 'versus') base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }, { kind:'cpu', lvl:SET.game.cpu, char:CHAR_BY_ID['0006'], shiny:false, team:1 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0448'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0094'], shiny:false, team:1 }];
+  else if (mode === 'train') base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }, { kind:'cpu', lvl:3, char:CHAR_BY_ID['0143'], shiny:false, team:1 }, { kind:'off', char:PK, shiny:false, team:0 }, { kind:'off', char:PK, shiny:false, team:0 }];
+  else if (mode === 'horde') base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }, { kind:'off', char:CHAR_BY_ID['0448'], shiny:false, team:0 }];
   else if (mode === 'tour') { base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:SET.game.cpu, char:CHAR_BY_ID['0006'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0448'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0094'], shiny:false, team:0 }]; base.tsize = 8; base.stocks = 2; }
   else if (mode === 'host') { base.horde = !!window.__presetHorde; window.__presetHorde = false; base.slots = [{ kind:'human', char:PK, shiny:false }]; for (let i = 1; i < 8; i++) base.slots.push({ kind:'off', char:randomForm(), shiny:false, lvl:SET.game.cpu, team:i % 2 }); }
   else { base.slots = []; for (let i = 0; i < 8; i++) base.slots.push({ kind:'off', char:-1, shiny:false, lvl:5 }); base.you = -1; }
@@ -215,7 +216,7 @@ function showSelect(mode) {
   handsBefore(mode);
   if (mode) { S = newSelect(mode); G.scene = 'menu'; }
   const m = S.mode;
-  const titles = { classic:'Classic — choisissez votre combattant', train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
+  const titles = { allstar:'All-Stars — choisissez votre combattant', bossrush:'Boss Rush — choisissez votre combattant', classic:'Classic — choisissez votre combattant', train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
   const roster = h('div', { class:'grid' });
   const norm = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const fillGrid = () => {
@@ -240,10 +241,16 @@ function showSelect(mode) {
       if (S.tf && TYPE_OF[ch.id] !== S.tf) return;
       if (S.favOnly && !famHasFav(fi)) return;
       const ow = owned(fi), cur = ow.length ? CHARS[S.slots[ow[0]].char] : ch, sh = ow.length && S.slots[ow[0]].shiny;
+      if (!famUnlocked(ch.id)) {                    // Pokémon verrouillé : s'achète avec les pièces de l'Arcade
+        const price = charPrice(ch);
+        roster.appendChild(tagCell(h('button', { class:'cell locked', title:ch.name + ' — ' + price + ' 🪙', style:'opacity:.62;filter:grayscale(.7)', onclick:() => showBuyChar(i, fi) },
+          portraitEl(ch, false), h('span', null, '🔒 ' + ch.name), h('span', { class:'hint', style:'display:block;font-size:10px' }, price + ' 🪙')), fi, i));
+        return;
+      }
       roster.appendChild(tagCell(h('button', { class:'cell', title:ch.name + (FAMILIES[fi].length > 1 ? ' (évolutions disponibles)' : ''), style:cellStyle(ow), onclick:(e) => cellClick(e, i, fi), oncontextmenu:e => e.preventDefault() },
         portraitEl(cur, sh), h('span', null, cur.name + (sh ? ' ✨' : '')), favMark(cur, sh)), fi, i));
     });
-    roster.appendChild(h('button', { class:'cell rand', onclick:() => pickChar(randomForm(), Math.random() < .1) }, h('div', { class:'q' }, '🎲'), h('span', null, 'Aléatoire')));
+    roster.appendChild(h('button', { class:'cell rand', onclick:() => { const pool = BASE_FORMS.filter(bi => famUnlocked(CHARS[bi].id)); pickChar(pool[Math.floor(Math.random() * pool.length)], Math.random() < .1); } }, h('div', { class:'q' }, '🎲'), h('span', null, 'Aléatoire')));
   };
   fillGrid();
   const search = h('input', { type:'search', class:'search', placeholder:'🔎 Rechercher parmi ' + BASE_COUNT + ' formes…', oninput() { S.q = this.value; fillGrid(); } });
@@ -252,7 +259,7 @@ function showSelect(mode) {
   const favBtn = h('button', { class:'btn small' + (S.favOnly ? ' go' : ''), onclick() { S.favOnly = !S.favOnly; this.classList.toggle('go', S.favOnly); fillGrid(); } }, '★ Favoris seulement');
 
   const cards = S.slots.map((s, i) => {
-    if (((m === 'arcade' || m === 'classic') && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
+    if (((m === 'arcade' || m === 'classic' || m === 'allstar' || m === 'bossrush') && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
     const ch = s.char >= 0 ? CHARS[s.char] : null;
     const online = m === 'host' || m === 'guest';
     const label = s.kind === 'off' ? (online ? 'Libre' : 'Désactivé') : s.kind === 'remote' ? (i === 0 ? 'Hôte' : 'Joueur en ligne') : s.kind === 'cpu' ? 'CPU' : (m === 'guest' ? 'Vous' : (m === 'host' ? 'Vous (hôte)' : 'Humain'));
@@ -274,7 +281,7 @@ function showSelect(mode) {
   if (m === 'guest') stageSel.setAttribute('disabled', 'disabled');
   const stockSel = h('select', { onchange() { S.stocks = parseInt(this.value, 10); if (S.mode === 'host') lobbySend(); } },
     ...[1, 2, 3, 4, 5].map(n => h('option', Object.assign({ value:n }, S.stocks === n ? { selected:'selected' } : {}), 'Vies : ' + n)));
-  if (m === 'guest' || m === 'arcade' || m === 'classic') stockSel.setAttribute('disabled', 'disabled');
+  if (m === 'guest' || m === 'arcade' || m === 'classic' || m === 'allstar' || m === 'bossrush') stockSel.setAttribute('disabled', 'disabled');
   const diffSel = (m === 'arcade' || m === 'horde' || (m === 'host' && S.horde)) ? h('select', { onchange() { S.diff = this.value; if (m === 'host') lobbySend(); } },
     ...[['easy', 'Facile'], ['normal', 'Normal'], ['hard', 'Difficile']].map(([v, n]) => h('option', Object.assign({ value:v }, S.diff === v ? { selected:'selected' } : {}), 'Difficulté : ' + n))) : null;
 
@@ -301,7 +308,7 @@ function showSelect(mode) {
     h('div', { class:'sel-slots slots' }, cards),
     h('div', { class:'sel-opts opts' }, stageSel, (m === 'arcade' || m === 'horde' || (m === 'host' && S.horde)) ? diffSel : stockSel, itemSel, teamSel, ffSel, tourSel, pubSel, ruleSel, (m === 'host' ? btn('📨 Inviter un ami', () => showInvitePicker(), 'small') : null),
       btn('⚙️ Réglages', () => showSettings('keys', () => showSelect()), 'small'), btn('🧬 Fusion', () => showFusion(() => showSelect()), 'small')),
-    h('div', { class:'sel-search' }, search, typeSel, favBtn, h('div', { class:'hint' }, 'Clic = choisir · clic droit = formes · ☆ = favori · 🎲 = hasard'), favBarEl()),
+    h('div', { class:'sel-search' }, search, typeSel, favBtn, h('div', { class:'hint' }, '🪙 ' + (STATS.coins || 0) + ' pièces · Clic = choisir · 🔒 = à acheter · clic droit = formes · ☆ = favori · 🎲 = hasard'), favBarEl()),
     roster,
     h('div', { class:'sel-foot row' }, btn('← Menu', showMenu), btn(startLabel, startFn, 'big go'))));
   handsAttach();
@@ -334,6 +341,8 @@ function startFromSelect() {
   }
   if (m === 'arcade') { startArcade(S.slots[0].char >= 0 ? S.slots[0].char : rc(), S.diff, S.slots[0].shiny); return; }
   if (m === 'classic') { startClassic(S.slots[0].char >= 0 ? S.slots[0].char : BEST_CHAR(), S.slots[0].shiny); return; }
+  if (m === 'allstar') { startAllStars(S.slots[0].char >= 0 ? S.slots[0].char : BEST_CHAR(), S.slots[0].shiny); return; }
+  if (m === 'bossrush') { startBossrush(S.slots[0].char >= 0 ? S.slots[0].char : BEST_CHAR(), S.slots[0].shiny); return; }
   if (m === 'versus') {
     const fs = [];
     S.slots.forEach((s, i) => { if (s.kind !== 'off') fs.push({ char:s.char >= 0 ? s.char : rc(), shiny:!!s.shiny, noEvo:!!s.lock, kind:s.kind, lvl:s.lvl, slot:i, team:s.team || 0 }); });
@@ -382,6 +391,8 @@ function onMatchEnd() {
     endOverlay(winnerTitle(w), 'Vous êtes l\'hôte.', btn('Revanche', () => launchMatch(cfg), 'big'), btn('Retour au salon', () => { NET.broadcast({ t:'lobbyback' }); lobbySend(); showSelect(); }), btn('Quitter', showMenu));
   } else if (cfg.mode === 'arcade') arcadeEnd(G.winner === 0);
   else if (cfg.mode === 'classic') classicEnd(G.winner === 0);
+  else if (cfg.mode === 'allstar') allstarEnd(G.winner === 0);
+  else if (cfg.mode === 'bossrush') bossrushEnd(G.winner === 0);
 }
 
 // ---------------------------------------------------------------- ARCADE

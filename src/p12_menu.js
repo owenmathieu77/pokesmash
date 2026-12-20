@@ -111,6 +111,7 @@ function showMenu() {
     { icon:'🌐', title:'EN LIGNE', sub:'Salons · Amis · Survie coop', color:'#22b36a', desc:'Jusqu\'à 8 joueurs : hébergez un salon, rejoignez un code, invitez vos amis ou jouez la Survie en coopération.', fn:() => bmGo(menuOnline) },
     { icon:'👤', title:'VESTIAIRE', sub:'Profil · Succès · Fusions', color:'#8a4bd6', desc:'Statistiques, succès, compte et sauvegarde, amis et atelier de fusion de Pokémon.', fn:() => bmGo(menuLocker) },
     { icon:'⚙️', title:'OPTIONS', sub:'Touches · Manette · Son', color:'#d79a1a', desc:'Commandes, manette, tactile, qualité, musique, plein écran et crédits.', fn:() => bmGo(menuOptions) },
+    { icon:'🏆', title:'CLASSEMENT', sub:'Maîtrise · Elo en ligne', color:'#e8a41a', desc:'Classement par maîtrise Pokémon (victoires d\'affilée avec un seul Pokémon) et par Elo en ligne.', fn:() => bmGo(() => showLeaderboard()) },
   ], { hub:true, desc:'Choisissez une catégorie.' });
 }
 function menuSolo() { bmView('Solo', [
@@ -137,7 +138,8 @@ function menuOnline() { bmView('En ligne', [
   { icon:'👥', title:'AMIS', sub:'Inviter · rejoindre', color:'#8a4bd6', desc:'Ajoutez des amis, voyez qui est en ligne et envoyez des invitations.', fn:() => bmGo(() => showFriends()) },
   BM_BACK(showMenu)]); }
 function menuLocker() { bmView('Vestiaire', [
-  { icon:'👤', title:'PROFIL', sub:'Stats · succès', color:'#8a4bd6', desc:'Vos statistiques, votre Pokémon favori et les 22 succès à débloquer.', fn:() => bmGo(() => showProfile()) },
+  { icon:'👤', title:'PROFIL', sub:'Stats · succès · collection', color:'#8a4bd6', desc:'Vos statistiques, votre Pokémon favori, vos pièces, les Pokémon débloqués et les succès.', fn:() => bmGo(() => showProfile()) },
+  { icon:'🏆', title:'CLASSEMENT', sub:'Maîtrise · Elo en ligne', color:'#e8a41a', desc:'Classement par maîtrise Pokémon et par Elo en ligne.', fn:() => bmGo(() => showLeaderboard()) },
   { icon:'🏅', title:'SAISON', sub:'Défis · récompenses · cosmétiques', color:'#d79a1a', desc:'Gagnez de l\'XP, relevez les 3 défis de la semaine et débloquez auras, traînées, cadres et titres.', fn:() => bmGo(() => showSeason()) },
   { icon:'☁️', title:'COMPTE', sub:'Sauvegarde · synchro', color:'#2b7be6', desc:'Créez un compte pour synchroniser votre progression, ou exportez un fichier de sauvegarde.', fn:() => bmGo(() => showAccount()) },
   { icon:'🧬', title:'FUSIONS', sub:'Atelier de fusion', color:'#c24ab8', desc:'Combinez la tête, le corps et la queue de trois Pokémon pour créer le vôtre.', fn:() => bmGo(() => showFusion(showMenu)) },

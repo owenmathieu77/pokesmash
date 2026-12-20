@@ -1,9 +1,9 @@
 // ================================================================ STATISTIQUES, SUCCÈS ET PROFIL
 const STATS_KEY = 'pokesmash.stats';
 function loadStats() {
-  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, techs:0, parries:0, classic:0, used:{}, byChar:{}, achv:{} };
+  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, techs:0, parries:0, classic:0, bossrush:0, allstar:0, coins:0, roster:{}, mastery:{ char:null, streak:0, best:0 }, used:{}, byChar:{}, achv:{} };
   try { Object.assign(d, JSON.parse(localStorage.getItem(STATS_KEY) || '{}')); } catch (e) { /* stockage indisponible */ }
-  d.used = d.used || {}; d.achv = d.achv || {}; d.byChar = d.byChar || {}; return d;
+  d.used = d.used || {}; d.achv = d.achv || {}; d.byChar = d.byChar || {}; d.roster = d.roster || {}; d.mastery = Object.assign({ char:null, streak:0, best:0 }, d.mastery || {}); d.coins = d.coins || 0; return d;
 }
 let STATS = loadStats(), statAcc = 0;
 function saveStats() { try { localStorage.setItem(STATS_KEY, JSON.stringify(STATS)); } catch (e) { /* ignoré */ } accDirty(); }
@@ -32,6 +32,10 @@ const ACHV = [
   { id:'m10', icon:'🎮', name:'Habitué', desc:'Jouer 10 combats', test:s => s.matches >= 10 },
   { id:'h1', icon:'⏱️', name:'Une heure de jeu', desc:'Cumuler 1 h de combat', test:s => s.playMs >= 3600000 },
   { id:'classic', icon:'🎖️', name:'Mode Classic', desc:'Terminer les 6 combats du mode Classic', test:s => (s.classic || 0) >= 1 },
+  { id:'boss4', icon:'💀', name:'Tueur de boss', desc:'Terminer le Boss Rush', test:s => (s.bossrush || 0) >= 1 },
+  { id:'star1', icon:'🌟', name:'All-Stars', desc:'Terminer le mode All-Stars', test:s => (s.allstar || 0) >= 1 },
+  { id:'mstreak5', icon:'🔥', name:'Maîtrise', desc:'Gagner 5 combats d\'affilée avec le même Pokémon', test:s => s.mastery && s.mastery.best >= 5 },
+  { id:'rich', icon:'🪙', name:'Acheteur', desc:'Débloquer un Pokémon avec des pièces', test:s => Object.keys(s.roster || {}).length >= 1 },
   { id:'tech10', icon:'💫', name:'Rattrapage', desc:'Faire 10 techs au sol', test:s => (s.techs || 0) >= 10 },
   { id:'parry10', icon:'✨', name:'Parade parfaite', desc:'Réussir 10 parades parfaites', test:s => (s.parries || 0) >= 10 },
 ];
@@ -66,6 +70,9 @@ function statMatchEnd() {
   const w = G.fighters[G.winner];
   const won = G.teamMode && G.winTeam >= 0 ? G.fighters.some(f => localHuman(f) && f.team === G.winTeam) : localHuman(w);
   if (won) { stat('wins'); if (w && w.shiny && localHuman(w)) stat('shinyWins'); if (G.teamMode) stat('team'); }
+  const mch = won && w && localHuman(w) ? w.ch.id : null;
+  if (mch) addMastery(mch); else if (!won) breakMastery();
+  if (G.cfg.mode === 'host' && ACC.token) { try { accFetch('POST', '/api/profile-stats', { eloDelta: won ? 25 : -20, mastery: mch && STATS.mastery ? { char: mch, best: STATS.mastery.best || 0 } : null }).catch(() => {}); } catch (e) { /* hors ligne */ } }
   if (won) for (const f of G.fighters) if (localHuman(f) && !f.hidden && (!G.teamMode ? f === w : (G.winTeam >= 0 && f.team === G.winTeam))) charStat(f.ch.id).w++;
   saveStats();
 }
@@ -82,7 +89,7 @@ function showProfile() {
       card('Combats', STATS.matches), card('Victoires', STATS.wins + (STATS.matches ? ' (' + Math.round(100 * STATS.wins / STATS.matches) + ' %)' : '')), card('K.O. infligés', STATS.kos), card('Vies perdues', STATS.deaths),
       card('Ultimes', STATS.ults), card('Évolutions', STATS.evos), card('Temps de jeu', fmt(STATS.playMs)), card('Record Survie', 'vague ' + STATS.hordeBest),
       card('Arcades terminées', STATS.arcade), card('Tournois gagnés', STATS.tour), card('Défis du jour', STATS.daily), card('Pokémon utilisés', Object.keys(STATS.used).length),
-      card('Techs au sol', STATS.techs || 0), card('Parades parfaites', STATS.parries || 0), card('Classic terminés', STATS.classic || 0)),
+      card('Techs au sol', STATS.techs || 0), card('Parades parfaites', STATS.parries || 0), card('Classic terminés', STATS.classic || 0), card('Boss Rush terminés', STATS.bossrush || 0), card('All-Stars terminés', STATS.allstar || 0), card('Pièces 🪙', STATS.coins || 0)),
       h('div', { class:'sub' }, '📊 Statistiques par Pokémon (vos combats)'),
       h('div', { class:'panel txt' }, ...Object.entries(STATS.byChar).filter(([id]) => CHAR_BY_ID[id] !== undefined).sort((a, b) => b[1].m - a[1].m).slice(0, 8).map(([id, b]) => h('div', null, h('b', null, CHARS[CHAR_BY_ID[id]].name), ' — ' + b.m + ' combat' + (b.m > 1 ? 's' : '') + ' · ' + (b.m ? Math.round(100 * b.w / b.m) : 0) + ' % de victoires · ' + b.k + ' K.O.')), Object.keys(STATS.byChar).length ? null : h('div', { class:'hint' }, 'Jouez un combat pour remplir ce tableau.')),
       fch ? h('div', { class:'favrow' }, portraitEl(fch, false, 'sp'), h('div', null, h('b', null, 'Pokémon favori : ' + fch.name), h('div', { class:'hint' }, fav[1] + ' combats'))) : null),
@@ -199,7 +206,7 @@ function arcadeEnd(won) {
   const A = G.arcade, p = G.fighters[0], secs = Math.round(G.time);
   if (won) {
     const gain = Math.max(200, 1000 + 400 * p.stocks + Math.max(0, 600 - secs * 5) - Math.round(p.pct)), coins = 40 + (A.elite ? 40 : 0) + p.stocks * 10 + (A.n === A.total ? 150 : 0);
-    A.score += gain; A.coins += coins; A.shopDone = A.restDone = false; A.offers = null;
+    A.score += gain; A.coins += coins; A.shopDone = A.restDone = false; A.offers = null; addWallet(coins);
     if (A.n >= A.total) {
       stat('arcade'); if (A.diff === 'hard') stat('arcadeHard');
       endOverlay('🏆 Arcade terminée !', 'Score final : ' + A.score + ' — ' + A.total + ' victoires d\'affilée avec ' + CHARS[A.ci].name + ' !', btn('Rejouer', () => startArcade(A.ci, A.diff, A.cs), 'big'), btn('Menu principal', showMenu));
@@ -348,7 +355,7 @@ function showEvents() {
 }
 
 // ================================================================ MODE CLASSIC (6 combats puis un boss)
-const BEST_CHAR = () => { const e = Object.entries(STATS.used).sort((a, b) => b[1] - a[1])[0]; return e && CHAR_BY_ID[e[0]] !== undefined ? CHAR_BY_ID[e[0]] : CHAR_BY_ID['0025']; };
+const BEST_CHAR = () => { const e = Object.entries(STATS.used).sort((a, b) => b[1] - a[1])[0]; return e && CHAR_BY_ID[e[0]] !== undefined ? CHAR_BY_ID[e[0]] : CHAR_BY_ID['0001']; };
 function startClassic(ci, shiny) {
   G.classic = { n:1, total:6, ci, cs:!!shiny, opp:null, os:false, lvl:3, stage:0, items:'normal' };
   classicIntro();
@@ -375,4 +382,108 @@ function classicEnd(won) {
     if (K.n >= K.total) { stat('classic'); endOverlay('🎖️ Mode Classic terminé !', 'Vous avez remporté les ' + K.total + ' combats avec ' + CHARS[K.ci].name + ' !', btn('Rejouer', () => startClassic(K.ci, K.cs), 'big'), btn('Menu principal', showMenu)); }
     else endOverlay('Victoire !', 'Combat ' + K.n + ' / ' + K.total + ' remporté', btn('Continuer', () => { K.n++; classicIntro(); }, 'big go'), btn('Abandonner', showMenu));
   } else endOverlay('Défaite…', 'Vous vous arrêtez au combat ' + K.n + ' / ' + K.total, btn('Réessayer ce combat', classicIntro, 'big'), btn('Menu principal', showMenu));
+}
+
+// ================================================================ BOUTIQUE : démarre avec les 3 starters, achète les autres avec les pièces de l'Arcade
+const STARTER_IDS = ['0001', '0004', '0007'];
+const charPrice = ch => 200 + (parseInt(ch.id, 10) % 5) * 150 + (ch.weight >= 120 ? 100 : 0);
+function famUnlocked(chId) { return STARTER_IDS.includes(chId) || !!(STATS.roster && STATS.roster[chId]) || !!(STATS.used && STATS.used[chId]); }
+function addWallet(n) { if (n > 0) { STATS.coins = (STATS.coins || 0) + Math.round(n); saveStats(); } }
+function addMastery(chId) { const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); if (M.char === chId) M.streak++; else { M.char = chId; M.streak = 1; } M.best = Math.max(M.best || 0, M.streak); }
+function breakMastery() { const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); M.streak = 0; }
+function showBuyChar(idx, fi) {
+  const ch = CHARS[idx], price = charPrice(ch), coins = STATS.coins || 0, ok = coins >= price;
+  show(false, h('div', { class:'box' }, h('div', { class:'title sm' }, '🔒 ' + ch.name),
+    h('div', { class:'favrow' }, portraitEl(ch, false, 'sp'), h('div', null, h('b', null, 'Prix : ' + price + ' 🪙'), h('div', { class:'hint' }, 'Vos pièces : ' + coins + ' 🪙 — gagnez-en en finissant des combats d\'Arcade.'))),
+    h('div', { class:'row' }, btn('← Retour', () => showSelect(), 'big'), btn(ok ? 'Acheter et choisir' : 'Pas assez de pièces', () => {
+      if (STATS.coins < price) return; STATS.coins -= price; STATS.roster[ch.id] = 1; checkAchv(); saveStats(); sfx('item'); toast('✅ ' + ch.name + ' débloqué !');
+      if (editable(S.active)) { S.slots[S.active].char = idx; S.slots[S.active].shiny = false; if (S.mode === 'host') lobbySend(); }
+      showSelect();
+    }, 'big go'))));
+}
+
+// ================================================================ BOSS ORIGINAUX (Boss Rush) — pas des Pokémon, à la Smash Bros
+const OBOSS_DEFS = [
+  { id:'OB01', name:'Golem de lave', color:'#ff6a2a', color2:'#7a2410', art:'golem', icon:'🌋', from:'0143', w:92, h:116, weight:185, speed:235, jump:590 },
+  { id:'OB02', name:'Reine des glaces', color:'#7fd8ff', color2:'#2a6a9a', art:'glace', icon:'❄️', from:'0131', w:82, h:112, weight:145, speed:265, jump:640 },
+  { id:'OB03', name:'Chevalier d\'ombre', color:'#8a5ad8', color2:'#2a1848', art:'ombre', icon:'🗡️', from:'0094', w:78, h:108, weight:150, speed:290, jump:650 },
+  { id:'OB04', name:'Titan du tonnerre', color:'#ffd93b', color2:'#7a5410', art:'tonnerre', icon:'⚡', from:'0149', w:96, h:120, weight:195, speed:245, jump:610 },
+];
+const OBOSS = {}, BOSSRUSH_IDS = [];
+for (const d of OBOSS_DEFS) {
+  const b = CHAR_BY_ID[d.from], ch = Object.assign({}, b, { id:d.id, name:d.name, color:d.color, color2:d.color2, oboss:d.art, icon:d.icon, w:d.w, h:d.h, weight:d.weight, speed:d.speed, jump:d.jump, size:'XL', mega:false, custom:null, baseId:null, pmd:null });
+  OBOSS[d.id] = CHARS.length; BOSSRUSH_IDS.push(d.id); CHARS.push(ch);
+}
+function startBossrush(ci, shiny) { G.bossrush = { n:1, total:BOSSRUSH_IDS.length, ci, cs:!!shiny, t0:Date.now() }; bossrushIntro(); }
+function bossrushIntro() {
+  const B = G.bossrush, bi = OBOSS[BOSSRUSH_IDS[B.n - 1]], ch = CHARS[bi], lvl = Math.min(9, 5 + B.n);
+  show(false, h('div', { class:'title sm' }, '💀 Boss Rush — ' + B.n + ' / ' + B.total),
+    h('div', { class:'versus' }, h('div', null, portraitEl(CHARS[B.ci], B.cs, 'sp'), h('div', null, CHARS[B.ci].name + (B.cs ? ' ✨' : ''))), h('div', { class:'vs' }, 'VS'),
+      h('div', null, h('div', { style:'font-size:64px;line-height:1' }, ch.icon), h('div', null, ch.name + ' (CPU ' + lvl + ')'))),
+    h('div', { class:'hint' }, 'Un boss original, géant et à 3 vies. À 55 % et 110 % de dégâts, il s\'enrage : frappez-le dans le dos et esquivez ses éclairs annoncés.'),
+    h('div', { class:'row' }, btn('← Abandonner', showMenu), btn('Combattre !', () => {
+      launchMatch({ mode:'bossrush', stage:-1, stocks:3, teams:true, itemsOverride:'rare',
+        fighters:[{ char:B.ci, shiny:B.cs, kind:'human', slot:0, team:0, stocks:3, noEvo:true }, { char:bi, kind:'cpu', lvl, slot:1, team:1, stocks:3, big:true, boss:true, noEvo:true }] });
+    }, 'big go')));
+}
+function bossrushEnd(won) {
+  const B = G.bossrush, ch = CHARS[OBOSS[BOSSRUSH_IDS[B.n - 1]]];
+  if (won) {
+    if (B.n >= B.total) {
+      const secs = Math.round((Date.now() - B.t0) / 1000); stat('bossrush'); addWallet(150);
+      endOverlay('💀 Boss Rush terminé !', 'Les 4 boss vaincus en ' + secs + ' s — +150 🪙', btn('Rejouer', () => startBossrush(B.ci, B.cs), 'big'), btn('Menu principal', showMenu));
+    } else endOverlay('Boss vaincu !', ch.icon + ' ' + ch.name + ' est tombé · +40 🪙', btn('Continuer', () => { addWallet(40); B.n++; bossrushIntro(); }, 'big go'), btn('Abandonner', showMenu));
+  } else endOverlay('Défaite…', 'Vous tombez devant ' + ch.icon + ' ' + ch.name + ' (' + B.n + ' / ' + B.total + ')', btn('Réessayer ce boss', bossrushIntro, 'big'), btn('Menu principal', showMenu));
+}
+
+// ================================================================ MODE ALL-STARS : un combat par type
+const ALLSTAR_TYPES = [...new Set(CHARS.filter(c => TYPE_OF[c.id] !== undefined && !c.oboss).map(c => TYPE_OF[c.id]))];
+function startAllStars(ci, shiny) {
+  const order = ALLSTAR_TYPES.slice().sort(() => Math.random() - .5);
+  G.allstar = { n:1, total:order.length, ci, cs:!!shiny, order, opp:null, lvl:5, t0:Date.now() };
+  allstarIntro();
+}
+function allstarIntro() {
+  const A = G.allstar, type = A.order[A.n - 1];
+  const pool = CHARS.filter(c => TYPE_OF[c.id] === type && !c.oboss && !c.pmd && !c.mega && !c.custom);
+  A.opp = pool[Math.floor(Math.random() * pool.length)]; A.lvl = clampN(3 + Math.floor(A.n / 2.5), 3, 8);
+  const oc = A.opp;
+  show(false, h('div', { class:'title sm' }, '🌟 All-Stars — ' + A.n + ' / ' + A.total + ' · type ' + type),
+    h('div', { class:'versus' }, h('div', null, portraitEl(CHARS[A.ci], A.cs, 'sp'), h('div', null, CHARS[A.ci].name + (A.cs ? ' ✨' : ''))), h('div', { class:'vs' }, 'VS'),
+      h('div', null, portraitEl(oc, false, 'sp'), h('div', null, oc.name + ' (CPU ' + A.lvl + ')'))),
+    h('div', { class:'hint' }, 'Une seule vie chacun. Enchaînez les types sans perdre : le prochain adversaire est tiré au hasard dans le type suivant.'),
+    h('div', { class:'row' }, btn('← Abandonner', showMenu), btn('Combattre !', () => {
+      launchMatch({ mode:'allstar', stage:-1, stocks:1, itemsOverride:A.n % 3 === 0 ? 'frequent' : 'rare',
+        fighters:[{ char:A.ci, shiny:A.cs, kind:'human', slot:0, stocks:1, noEvo:true }, { char:oc.idx, kind:'cpu', lvl:A.lvl, slot:1, stocks:1, noEvo:true }] });
+    }, 'big go')));
+}
+function allstarEnd(won) {
+  const A = G.allstar;
+  if (won) {
+    if (A.n >= A.total) { const secs = Math.round((Date.now() - A.t0) / 1000); stat('allstar'); addWallet(200); endOverlay('🌟 All-Stars terminé !', 'Les ' + A.total + ' types vaincus en ' + secs + ' s — +200 🪙', btn('Rejouer', () => startAllStars(A.ci, A.cs), 'big'), btn('Menu principal', showMenu)); }
+    else endOverlay('Type ' + A.order[A.n - 1] + ' vaincu !', A.n + ' / ' + A.total + ' · +20 🪙', btn('Continuer', () => { addWallet(20); A.n++; allstarIntro(); }, 'big go'), btn('Abandonner', showMenu));
+  } else endOverlay('Défaite…', 'Vous vous arrêtez au type ' + A.order[A.n - 1] + ' (' + A.n + ' / ' + A.total + ')', btn('Réessayer ce type', allstarIntro, 'big'), btn('Menu principal', showMenu));
+}
+
+// ================================================================ CLASSEMENT (accueil) : maîtrise Pokémon locale + Elo en ligne
+async function showLeaderboard() {
+  const M = STATS.mastery || { char:null, streak:0, best:0 };
+  const mch = M.char && CHAR_BY_ID[M.char] !== undefined ? CHARS[CHAR_BY_ID[M.char]] : null;
+  const local = h('div', { class:'panel txt' }, mch && M.best > 0
+    ? h('div', { class:'favrow' }, portraitEl(mch, false, 'sp'), h('div', null, h('b', null, 'Meilleure série : ' + M.best + ' victoire' + (M.best > 1 ? 's' : '') + ' d\'affilée'), h('div', { class:'hint' }, 'Pokémon : ' + mch.name + ' · série actuelle : ' + (M.streak || 0) + ' — gagnez des combats d\'affilée avec le même Pokémon pour monter.')))
+    : h('div', { class:'hint' }, 'Aucune série en cours : gagnez des combats d\'affilée avec un seul et même Pokémon. Votre Pokémon et votre série s\'afficheront ici.'));
+  const eBox = h('div', { class:'panel txt' }, h('div', { class:'hint' }, 'Chargement du classement en ligne…'));
+  const mBox = h('div', { class:'panel txt' }, h('div', { class:'hint' }, 'Chargement du classement en ligne…'));
+  show(false, h('div', { class:'title sm' }, '🏆 Classement'),
+    h('div', { class:'sub' }, '👑 Maîtrise Pokémon (votre meilleure série de victoires avec un seul Pokémon)'), local,
+    h('div', { class:'sub' }, '🌐 Elo en ligne (combats en ligne, compte requis)'),
+    h('div', { class:'panel txt' }, h('b', null, 'Classement Elo')), eBox,
+    h('div', { class:'panel txt' }, h('b', null, 'Classement maîtrise')), mBox,
+    h('div', { class:'row' }, btn('← Menu', showMenu, 'big')));
+  const fill = (el, arr, fmt) => { el.innerHTML = ''; if (!arr || !arr.length) { el.appendChild(h('div', { class:'hint' }, 'Aucun joueur classé pour l\'instant.')); return; } arr.forEach((e, i) => el.appendChild(h('div', null, h('b', null, (i + 1) + '. ' + e.user), ' — ' + fmt(e)))); };
+  try {
+    const r = await pubFetch('/api/leaderboard'), j = await r.json();
+    fill(eBox, j.elo, e => (e.elo || 1000) + ' Elo');
+    fill(mBox, j.mastery, e => { const c = e.char && CHAR_BY_ID[e.char] !== undefined ? CHARS[CHAR_BY_ID[e.char]] : null; return (c ? c.name : (e.char || '?')) + ' · ' + e.best + ' victoire' + (e.best > 1 ? 's' : '') + ' d\'affilée'; });
+  } catch (e) { eBox.innerHTML = ''; eBox.appendChild(h('div', { class:'hint' }, 'Serveur indisponible ou hors ligne : le classement Elo s\'affiche dès que le serveur du jeu répond. Connectez-vous pour y figurer.')); mBox.innerHTML = ''; mBox.appendChild(h('div', { class:'hint' }, 'Classement en ligne indisponible hors ligne.')); }
 }

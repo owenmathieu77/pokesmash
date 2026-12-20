@@ -1374,8 +1374,11 @@ function applyHit(victim, att, dmg, base, gr, ang, dirSign, px, py, spec) {
       statTech(victim, 'parries');
       return;
     }
-    victim.shield -= dmg * 1.3 + 4;
-    victim.vx += dirSign * 150; if (att.state === 'attack') att.vx -= dirSign * 90;
+    // bouclier directionnel : le stick vers l'attaquant renforce le bouclier, le stick opposé le fragilise
+    let sMul = 1; const sinp = victim.kind === 'human' && G.localIn ? G.localIn[victim.slot] : null;
+    if (sinp) { const tw = dirSign > 0 ? sinp.left : sinp.right, aw = dirSign > 0 ? sinp.right : sinp.left; if (tw) sMul = .55; else if (aw) sMul = 1.45; }
+    victim.shield -= (dmg * 1.3 + 4) * sMul;
+    victim.vx += dirSign * (sMul < 1 ? 70 : 190); if (att.state === 'attack') att.vx -= dirSign * 90;
     fxSparks(px, py, '#9fd8ff', 6, 160); fxSfx('shield');
     if (victim.shield <= 0) shieldBreak(victim);
     return;
@@ -1625,7 +1628,7 @@ function stepFree(f, inp, dt) {
 function stepAttack(f, inp, dt) {
   const m = f.move, ch = f.ch;
   if (m.chg && f.mt >= m.hs * .45 && f.mt < m.hs * .9 && inp.atk && f.charge < 1 && f.grounded) {   // attaque maintenue : le coup se fige puis se charge
-    if (f.atkHold >= .14) { f.charge = Math.min(1, f.charge + dt / .85); f.cm = 1 + .65 * f.charge; if (Math.random() < .35) fxSparks(f.x + f.face * 14, f.y - f.ch.h / 2, f.charge > .9 ? '#ff5a3a' : '#ffe45a', 1, 120); }
+    if (f.atkHold >= .14) { f.charge = Math.min(1, f.charge + dt / .9); f.cm = 1 + .9 * f.charge; if (Math.random() < .35) fxSparks(f.x + f.face * 14, f.y - f.ch.h / 2, f.charge > .9 ? '#ff5a3a' : '#ffe45a', 1, 120); }
     f.vx = approach(f.vx, 0, 2400 * dt);
     return;
   }
@@ -1668,7 +1671,7 @@ function stepAttack(f, inp, dt) {
       if (!vulnerable(foe) || !overlap(A, bodyRect(foe))) continue;
       f.hitSet.add(foe);
       const ds = (m.flip ? -f.face : f.face), rad = (m.kind === 'slam') ? (Math.sign(foe.x - f.x) || f.face) : ds;
-      applyHit(foe, f, m.dmg * f.cm, m.base * (1 + (f.cm - 1) * .8), m.gr, m.ang, rad, A.x + A.w / 2, A.y + A.h / 2, !!m.kind);
+      applyHit(foe, f, m.dmg * f.cm, m.base * (1 + (f.cm - 1) * 1.15), m.gr, m.ang, rad, A.x + A.w / 2, A.y + A.h / 2, !!m.kind);
     }
     if (G.ball && m.kind !== 'grab' && !f.hitSet.has('ball') && overlap(A, { x:G.ball.x - 30, y:G.ball.y - 30, w:60, h:60 })) { f.hitSet.add('ball'); hitBall(f); }
   }
@@ -2040,6 +2043,7 @@ function stepGame() {
   if (G.cd > 0) { G.cd -= DT; if (G.cd <= 0) G.go = .7; return; }
   if (G.hitstop > 0) { G.hitstop -= DT; return; }
   G.time += DT;
+  if (G.cfg.mode === 'bossrush') for (const f of G.fighters) if (f.boss && f.stocks > 0 && f.state !== 'dead') bossTick(f, DT);
   if (G.stage.morphAlt) {                                  // décor à transformations : les plateformes changent de disposition
     G.morphT -= DT;
     if (G.morphT <= 0) {
@@ -2361,6 +2365,7 @@ function drawFighter(f) {
   const ch = f.ch;
   if (f.state === 'spawn') { ctx.fillStyle = 'rgba(120,200,255,.55)'; ctx.fillRect(f.x - 48, f.y + 2, 96, 6); }
   drawShadow(f);
+  if (G.teamMode && f.team >= 0) { ctx.save(); ctx.strokeStyle = TEAMCOL[f.team]; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, f.y, ch.w * .62, 7, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
   let alpha = 1;
   if (f.inv > 0 && !(f.star > 0) && Math.floor(f.inv * 12) % 2 === 0 && f.state !== 'spawn' && f.state !== 'dodge') alpha = .45;
   if (f.ghost === 1) alpha = .25; else if (f.ghost === 2) alpha = .6;
@@ -2384,7 +2389,7 @@ function drawFighter(f) {
   if (f.star > 0) { ctx.fillStyle = `hsla(${(G.time * 600) % 360},100%,60%,.35)`; ctx.beginPath(); ctx.ellipse(f.x, cy, ch.w * 1.0, ch.h * .8, 0, 0, Math.PI * 2); ctx.fill(); }
   const af = animFor(f), an = pickAnim(f.sp, af.n), key = af.n[0] + f.state, gs = f.giant > 0 ? 1.3 : 1;
   if (gs !== 1) { ctx.save(); ctx.translate(f.x, f.y); ctx.scale(gs, gs); ctx.translate(-f.x, -f.y); }
-  drawSprite(f, af, an, key, alpha);
+  if (ch.oboss) drawOBoss(f, alpha); else drawSprite(f, af, an, key, alpha);
   if (f.status) {
     const tt2 = performance.now() / 1000;
     if (f.status === 'burn') for (let i = 0; i < 5; i++) { const ph = (tt2 * 2.2 + i * .37) % 1; ctx.fillStyle = `rgba(255,${120 + 100 * ph},30,${1 - ph})`; ctx.beginPath(); ctx.ellipse(f.x + (i - 2) * ch.w * .25, f.y - ch.h * (.15 + .8 * ph), 5 * (1 - ph * .5), 8 * (1 - ph * .4), 0, 0, 7); ctx.fill(); }
@@ -2439,6 +2444,21 @@ function drawFighter(f) {
   if (f.held && ITEMS[f.held]) { ctx.font = '20px system-ui,sans-serif'; ctx.fillText(ITEMS[f.held].emoji, f.x + ch.w / 2 + 6, f.y - ch.h * .7); }
 }
 
+function drawOBoss(f, alpha) {                 // boss originaux du Boss Rush : dessin vectoriel
+  const ch = f.ch, w = ch.w, h = ch.h, t = performance.now() / 1000, bob = Math.sin(t * 3) * 2.5, k = ch.oboss;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(f.x, f.y); ctx.scale(f.face, 1); if (f.state === 'hurt') ctx.rotate(-.14);
+  if (f.state === 'attack' && f.move && f.mt < (f.move.he || .2)) ctx.translate(12, 0);
+  ctx.fillStyle = ch.color2; ctx.beginPath(); ctx.ellipse(0, -h * .40 + bob, w * .46, h * .44, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = ch.color; ctx.beginPath(); ctx.ellipse(-4, -h * .46 + bob, w * .38, h * .38, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.ellipse(-w * .16, -h * .62 + bob, w * .16, h * .14, -.5, 0, 7); ctx.fill();
+  if (k === 'golem') { ctx.fillStyle = '#5a1c0c'; for (const [dx, dy, s] of [[-w * .34, -h * .74, 1], [0, -h * .86, 1.3], [w * .34, -h * .74, 1], [-w * .46, -h * .5, .8], [w * .46, -h * .5, .8]]) { ctx.beginPath(); ctx.moveTo(dx - 11 * s, dy * .3 - h * .74 + bob); ctx.lineTo(dx, dy * .3 - h * .9 + bob); ctx.lineTo(dx + 11 * s, dy * .3 - h * .74 + bob); ctx.fill(); } ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(0, -h * .46 + bob, w * .12, 0, 7); ctx.fill(); }
+  else if (k === 'glace') { ctx.fillStyle = '#d8f6ff'; for (let i = 0; i < 5; i++) { const a = -Math.PI * .8 + i * Math.PI * .4, r = h * .46; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r - 8, -h * .56 + Math.sin(a) * r * .8 + bob); ctx.lineTo(Math.cos(a) * (r + 26), -h * .52 + Math.sin(a) * (r + 26) * .9 + bob); ctx.lineTo(Math.cos(a) * r + 8, -h * .56 + Math.sin(a) * r * .8 + bob); ctx.fill(); } ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-w * .3, -h * .2 + bob); ctx.lineTo(-w * .12, -h * .5 + bob); ctx.lineTo(-w * .24, -h * .84 + bob); ctx.stroke(); }
+  else if (k === 'ombre') { ctx.fillStyle = '#1a0c30'; ctx.beginPath(); ctx.moveTo(-w * .42, -h * .30 + bob); ctx.quadraticCurveTo(-w * .1, -h * .98 + bob, w * .40, -h * .62 + bob); ctx.lineTo(w * .2, -h * .4 + bob); ctx.fill(); ctx.fillStyle = '#c8b0ff'; ctx.beginPath(); ctx.moveTo(w * .34, -h * .52 + bob); ctx.lineTo(w * .78, -h * .86 + bob + Math.sin(t * 6) * 5); ctx.lineTo(w * .44, -h * .42 + bob); ctx.fill(); }
+  else { ctx.strokeStyle = '#ffe45a'; ctx.lineWidth = 4; ctx.lineCap = 'round'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * w * .18, -h * .82 + bob); ctx.lineTo(s * w * .34, -h * 1.02 + bob); ctx.lineTo(s * w * .26, -h * .9 + bob); ctx.lineTo(s * w * .42, -h * .98 + bob); ctx.stroke(); } ctx.fillStyle = '#fff6b0'; ctx.beginPath(); ctx.arc(0, -h * .5 + bob, w * .1, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#ffffff'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * w * .15, -h * .56 + bob, w * .075, h * .045, s * .25, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#1a1020'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * w * .15 + (s > 0 ? 2 : -2), -h * .56 + bob, w * .032, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
 function drawProj(p) {
   if (p.item) {
     ctx.font = '26px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(ITEMS[p.item].emoji, p.x, p.y + 9);
@@ -3346,11 +3366,12 @@ function showFusion(back) {
 let S = null;
 function newSelect(mode) {
   const base = { rule:'normal', mode, stage:-1, stocks:SET.game.stocks, active:0, diff:'normal', q:'', teams:false, ff:false };
-  const PK = CHAR_BY_ID['0025'];
-  if (mode === 'arcade' || mode === 'classic') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }];
-  else if (mode === 'versus') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:SET.game.cpu, char:CHAR_BY_ID['0006'], shiny:false, team:1 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0448'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0094'], shiny:false, team:1 }];
-  else if (mode === 'train') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:3, char:CHAR_BY_ID['0143'], shiny:false, team:1 }, { kind:'off', char:PK, shiny:false, team:0 }, { kind:'off', char:PK, shiny:false, team:0 }];
-  else if (mode === 'horde') base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'off', char:CHAR_BY_ID['0448'], shiny:false, team:0 }];
+  const PK = CHAR_BY_ID['0025'], ST = CHAR_BY_ID['0001'];
+  const solo = mode === 'arcade' || mode === 'classic' || mode === 'allstar' || mode === 'bossrush';
+  if (solo) base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }];
+  else if (mode === 'versus') base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }, { kind:'cpu', lvl:SET.game.cpu, char:CHAR_BY_ID['0006'], shiny:false, team:1 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0448'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0094'], shiny:false, team:1 }];
+  else if (mode === 'train') base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }, { kind:'cpu', lvl:3, char:CHAR_BY_ID['0143'], shiny:false, team:1 }, { kind:'off', char:PK, shiny:false, team:0 }, { kind:'off', char:PK, shiny:false, team:0 }];
+  else if (mode === 'horde') base.slots = [{ kind:'human', char:ST, shiny:false, team:0 }, { kind:'off', char:CHAR_BY_ID['0448'], shiny:false, team:0 }];
   else if (mode === 'tour') { base.slots = [{ kind:'human', char:PK, shiny:false, team:0 }, { kind:'cpu', lvl:SET.game.cpu, char:CHAR_BY_ID['0006'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0448'], shiny:false, team:0 }, { kind:'off', lvl:SET.game.cpu, char:CHAR_BY_ID['0094'], shiny:false, team:0 }]; base.tsize = 8; base.stocks = 2; }
   else if (mode === 'host') { base.horde = !!window.__presetHorde; window.__presetHorde = false; base.slots = [{ kind:'human', char:PK, shiny:false }]; for (let i = 1; i < 8; i++) base.slots.push({ kind:'off', char:randomForm(), shiny:false, lvl:SET.game.cpu, team:i % 2 }); }
   else { base.slots = []; for (let i = 0; i < 8; i++) base.slots.push({ kind:'off', char:-1, shiny:false, lvl:5 }); base.you = -1; }
@@ -3363,7 +3384,7 @@ function showSelect(mode) {
   handsBefore(mode);
   if (mode) { S = newSelect(mode); G.scene = 'menu'; }
   const m = S.mode;
-  const titles = { classic:'Classic — choisissez votre combattant', train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
+  const titles = { allstar:'All-Stars — choisissez votre combattant', bossrush:'Boss Rush — choisissez votre combattant', classic:'Classic — choisissez votre combattant', train:'Entraînement guidé — votre combattant et la cible', horde:'Survie — solo ou à deux en local (pour jouer en ligne : Héberger un salon)', tour:'Tournoi — choisissez les participants', arcade:'Arcade — choisissez votre combattant', versus:'Versus local', host:'En ligne — vous êtes l\'hôte (P1)', guest:'En ligne — vous êtes l\'invité (P2)' };
   const roster = h('div', { class:'grid' });
   const norm = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const fillGrid = () => {
@@ -3388,10 +3409,16 @@ function showSelect(mode) {
       if (S.tf && TYPE_OF[ch.id] !== S.tf) return;
       if (S.favOnly && !famHasFav(fi)) return;
       const ow = owned(fi), cur = ow.length ? CHARS[S.slots[ow[0]].char] : ch, sh = ow.length && S.slots[ow[0]].shiny;
+      if (!famUnlocked(ch.id)) {                    // Pokémon verrouillé : s'achète avec les pièces de l'Arcade
+        const price = charPrice(ch);
+        roster.appendChild(tagCell(h('button', { class:'cell locked', title:ch.name + ' — ' + price + ' 🪙', style:'opacity:.62;filter:grayscale(.7)', onclick:() => showBuyChar(i, fi) },
+          portraitEl(ch, false), h('span', null, '🔒 ' + ch.name), h('span', { class:'hint', style:'display:block;font-size:10px' }, price + ' 🪙')), fi, i));
+        return;
+      }
       roster.appendChild(tagCell(h('button', { class:'cell', title:ch.name + (FAMILIES[fi].length > 1 ? ' (évolutions disponibles)' : ''), style:cellStyle(ow), onclick:(e) => cellClick(e, i, fi), oncontextmenu:e => e.preventDefault() },
         portraitEl(cur, sh), h('span', null, cur.name + (sh ? ' ✨' : '')), favMark(cur, sh)), fi, i));
     });
-    roster.appendChild(h('button', { class:'cell rand', onclick:() => pickChar(randomForm(), Math.random() < .1) }, h('div', { class:'q' }, '🎲'), h('span', null, 'Aléatoire')));
+    roster.appendChild(h('button', { class:'cell rand', onclick:() => { const pool = BASE_FORMS.filter(bi => famUnlocked(CHARS[bi].id)); pickChar(pool[Math.floor(Math.random() * pool.length)], Math.random() < .1); } }, h('div', { class:'q' }, '🎲'), h('span', null, 'Aléatoire')));
   };
   fillGrid();
   const search = h('input', { type:'search', class:'search', placeholder:'🔎 Rechercher parmi ' + BASE_COUNT + ' formes…', oninput() { S.q = this.value; fillGrid(); } });
@@ -3400,7 +3427,7 @@ function showSelect(mode) {
   const favBtn = h('button', { class:'btn small' + (S.favOnly ? ' go' : ''), onclick() { S.favOnly = !S.favOnly; this.classList.toggle('go', S.favOnly); fillGrid(); } }, '★ Favoris seulement');
 
   const cards = S.slots.map((s, i) => {
-    if (((m === 'arcade' || m === 'classic') && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
+    if (((m === 'arcade' || m === 'classic' || m === 'allstar' || m === 'bossrush') && i > 0) || ((m === 'horde' || m === 'train') && i > 1)) return null;
     const ch = s.char >= 0 ? CHARS[s.char] : null;
     const online = m === 'host' || m === 'guest';
     const label = s.kind === 'off' ? (online ? 'Libre' : 'Désactivé') : s.kind === 'remote' ? (i === 0 ? 'Hôte' : 'Joueur en ligne') : s.kind === 'cpu' ? 'CPU' : (m === 'guest' ? 'Vous' : (m === 'host' ? 'Vous (hôte)' : 'Humain'));
@@ -3422,7 +3449,7 @@ function showSelect(mode) {
   if (m === 'guest') stageSel.setAttribute('disabled', 'disabled');
   const stockSel = h('select', { onchange() { S.stocks = parseInt(this.value, 10); if (S.mode === 'host') lobbySend(); } },
     ...[1, 2, 3, 4, 5].map(n => h('option', Object.assign({ value:n }, S.stocks === n ? { selected:'selected' } : {}), 'Vies : ' + n)));
-  if (m === 'guest' || m === 'arcade' || m === 'classic') stockSel.setAttribute('disabled', 'disabled');
+  if (m === 'guest' || m === 'arcade' || m === 'classic' || m === 'allstar' || m === 'bossrush') stockSel.setAttribute('disabled', 'disabled');
   const diffSel = (m === 'arcade' || m === 'horde' || (m === 'host' && S.horde)) ? h('select', { onchange() { S.diff = this.value; if (m === 'host') lobbySend(); } },
     ...[['easy', 'Facile'], ['normal', 'Normal'], ['hard', 'Difficile']].map(([v, n]) => h('option', Object.assign({ value:v }, S.diff === v ? { selected:'selected' } : {}), 'Difficulté : ' + n))) : null;
 
@@ -3449,7 +3476,7 @@ function showSelect(mode) {
     h('div', { class:'sel-slots slots' }, cards),
     h('div', { class:'sel-opts opts' }, stageSel, (m === 'arcade' || m === 'horde' || (m === 'host' && S.horde)) ? diffSel : stockSel, itemSel, teamSel, ffSel, tourSel, pubSel, ruleSel, (m === 'host' ? btn('📨 Inviter un ami', () => showInvitePicker(), 'small') : null),
       btn('⚙️ Réglages', () => showSettings('keys', () => showSelect()), 'small'), btn('🧬 Fusion', () => showFusion(() => showSelect()), 'small')),
-    h('div', { class:'sel-search' }, search, typeSel, favBtn, h('div', { class:'hint' }, 'Clic = choisir · clic droit = formes · ☆ = favori · 🎲 = hasard'), favBarEl()),
+    h('div', { class:'sel-search' }, search, typeSel, favBtn, h('div', { class:'hint' }, '🪙 ' + (STATS.coins || 0) + ' pièces · Clic = choisir · 🔒 = à acheter · clic droit = formes · ☆ = favori · 🎲 = hasard'), favBarEl()),
     roster,
     h('div', { class:'sel-foot row' }, btn('← Menu', showMenu), btn(startLabel, startFn, 'big go'))));
   handsAttach();
@@ -3482,6 +3509,8 @@ function startFromSelect() {
   }
   if (m === 'arcade') { startArcade(S.slots[0].char >= 0 ? S.slots[0].char : rc(), S.diff, S.slots[0].shiny); return; }
   if (m === 'classic') { startClassic(S.slots[0].char >= 0 ? S.slots[0].char : BEST_CHAR(), S.slots[0].shiny); return; }
+  if (m === 'allstar') { startAllStars(S.slots[0].char >= 0 ? S.slots[0].char : BEST_CHAR(), S.slots[0].shiny); return; }
+  if (m === 'bossrush') { startBossrush(S.slots[0].char >= 0 ? S.slots[0].char : BEST_CHAR(), S.slots[0].shiny); return; }
   if (m === 'versus') {
     const fs = [];
     S.slots.forEach((s, i) => { if (s.kind !== 'off') fs.push({ char:s.char >= 0 ? s.char : rc(), shiny:!!s.shiny, noEvo:!!s.lock, kind:s.kind, lvl:s.lvl, slot:i, team:s.team || 0 }); });
@@ -3530,6 +3559,8 @@ function onMatchEnd() {
     endOverlay(winnerTitle(w), 'Vous êtes l\'hôte.', btn('Revanche', () => launchMatch(cfg), 'big'), btn('Retour au salon', () => { NET.broadcast({ t:'lobbyback' }); lobbySend(); showSelect(); }), btn('Quitter', showMenu));
   } else if (cfg.mode === 'arcade') arcadeEnd(G.winner === 0);
   else if (cfg.mode === 'classic') classicEnd(G.winner === 0);
+  else if (cfg.mode === 'allstar') allstarEnd(G.winner === 0);
+  else if (cfg.mode === 'bossrush') bossrushEnd(G.winner === 0);
 }
 
 // ---------------------------------------------------------------- ARCADE
@@ -3735,9 +3766,9 @@ function toggleFullscreen() {
 // ================================================================ STATISTIQUES, SUCCÈS ET PROFIL
 const STATS_KEY = 'pokesmash.stats';
 function loadStats() {
-  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, techs:0, parries:0, classic:0, used:{}, byChar:{}, achv:{} };
+  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, techs:0, parries:0, classic:0, bossrush:0, allstar:0, coins:0, roster:{}, mastery:{ char:null, streak:0, best:0 }, used:{}, byChar:{}, achv:{} };
   try { Object.assign(d, JSON.parse(localStorage.getItem(STATS_KEY) || '{}')); } catch (e) { /* stockage indisponible */ }
-  d.used = d.used || {}; d.achv = d.achv || {}; d.byChar = d.byChar || {}; return d;
+  d.used = d.used || {}; d.achv = d.achv || {}; d.byChar = d.byChar || {}; d.roster = d.roster || {}; d.mastery = Object.assign({ char:null, streak:0, best:0 }, d.mastery || {}); d.coins = d.coins || 0; return d;
 }
 let STATS = loadStats(), statAcc = 0;
 function saveStats() { try { localStorage.setItem(STATS_KEY, JSON.stringify(STATS)); } catch (e) { /* ignoré */ } accDirty(); }
@@ -3766,6 +3797,10 @@ const ACHV = [
   { id:'m10', icon:'🎮', name:'Habitué', desc:'Jouer 10 combats', test:s => s.matches >= 10 },
   { id:'h1', icon:'⏱️', name:'Une heure de jeu', desc:'Cumuler 1 h de combat', test:s => s.playMs >= 3600000 },
   { id:'classic', icon:'🎖️', name:'Mode Classic', desc:'Terminer les 6 combats du mode Classic', test:s => (s.classic || 0) >= 1 },
+  { id:'boss4', icon:'💀', name:'Tueur de boss', desc:'Terminer le Boss Rush', test:s => (s.bossrush || 0) >= 1 },
+  { id:'star1', icon:'🌟', name:'All-Stars', desc:'Terminer le mode All-Stars', test:s => (s.allstar || 0) >= 1 },
+  { id:'mstreak5', icon:'🔥', name:'Maîtrise', desc:'Gagner 5 combats d\'affilée avec le même Pokémon', test:s => s.mastery && s.mastery.best >= 5 },
+  { id:'rich', icon:'🪙', name:'Acheteur', desc:'Débloquer un Pokémon avec des pièces', test:s => Object.keys(s.roster || {}).length >= 1 },
   { id:'tech10', icon:'💫', name:'Rattrapage', desc:'Faire 10 techs au sol', test:s => (s.techs || 0) >= 10 },
   { id:'parry10', icon:'✨', name:'Parade parfaite', desc:'Réussir 10 parades parfaites', test:s => (s.parries || 0) >= 10 },
 ];
@@ -3800,6 +3835,9 @@ function statMatchEnd() {
   const w = G.fighters[G.winner];
   const won = G.teamMode && G.winTeam >= 0 ? G.fighters.some(f => localHuman(f) && f.team === G.winTeam) : localHuman(w);
   if (won) { stat('wins'); if (w && w.shiny && localHuman(w)) stat('shinyWins'); if (G.teamMode) stat('team'); }
+  const mch = won && w && localHuman(w) ? w.ch.id : null;
+  if (mch) addMastery(mch); else if (!won) breakMastery();
+  if (G.cfg.mode === 'host' && ACC.token) { try { accFetch('POST', '/api/profile-stats', { eloDelta: won ? 25 : -20, mastery: mch && STATS.mastery ? { char: mch, best: STATS.mastery.best || 0 } : null }).catch(() => {}); } catch (e) { /* hors ligne */ } }
   if (won) for (const f of G.fighters) if (localHuman(f) && !f.hidden && (!G.teamMode ? f === w : (G.winTeam >= 0 && f.team === G.winTeam))) charStat(f.ch.id).w++;
   saveStats();
 }
@@ -3816,7 +3854,7 @@ function showProfile() {
       card('Combats', STATS.matches), card('Victoires', STATS.wins + (STATS.matches ? ' (' + Math.round(100 * STATS.wins / STATS.matches) + ' %)' : '')), card('K.O. infligés', STATS.kos), card('Vies perdues', STATS.deaths),
       card('Ultimes', STATS.ults), card('Évolutions', STATS.evos), card('Temps de jeu', fmt(STATS.playMs)), card('Record Survie', 'vague ' + STATS.hordeBest),
       card('Arcades terminées', STATS.arcade), card('Tournois gagnés', STATS.tour), card('Défis du jour', STATS.daily), card('Pokémon utilisés', Object.keys(STATS.used).length),
-      card('Techs au sol', STATS.techs || 0), card('Parades parfaites', STATS.parries || 0), card('Classic terminés', STATS.classic || 0)),
+      card('Techs au sol', STATS.techs || 0), card('Parades parfaites', STATS.parries || 0), card('Classic terminés', STATS.classic || 0), card('Boss Rush terminés', STATS.bossrush || 0), card('All-Stars terminés', STATS.allstar || 0), card('Pièces 🪙', STATS.coins || 0)),
       h('div', { class:'sub' }, '📊 Statistiques par Pokémon (vos combats)'),
       h('div', { class:'panel txt' }, ...Object.entries(STATS.byChar).filter(([id]) => CHAR_BY_ID[id] !== undefined).sort((a, b) => b[1].m - a[1].m).slice(0, 8).map(([id, b]) => h('div', null, h('b', null, CHARS[CHAR_BY_ID[id]].name), ' — ' + b.m + ' combat' + (b.m > 1 ? 's' : '') + ' · ' + (b.m ? Math.round(100 * b.w / b.m) : 0) + ' % de victoires · ' + b.k + ' K.O.')), Object.keys(STATS.byChar).length ? null : h('div', { class:'hint' }, 'Jouez un combat pour remplir ce tableau.')),
       fch ? h('div', { class:'favrow' }, portraitEl(fch, false, 'sp'), h('div', null, h('b', null, 'Pokémon favori : ' + fch.name), h('div', { class:'hint' }, fav[1] + ' combats'))) : null),
@@ -3933,7 +3971,7 @@ function arcadeEnd(won) {
   const A = G.arcade, p = G.fighters[0], secs = Math.round(G.time);
   if (won) {
     const gain = Math.max(200, 1000 + 400 * p.stocks + Math.max(0, 600 - secs * 5) - Math.round(p.pct)), coins = 40 + (A.elite ? 40 : 0) + p.stocks * 10 + (A.n === A.total ? 150 : 0);
-    A.score += gain; A.coins += coins; A.shopDone = A.restDone = false; A.offers = null;
+    A.score += gain; A.coins += coins; A.shopDone = A.restDone = false; A.offers = null; addWallet(coins);
     if (A.n >= A.total) {
       stat('arcade'); if (A.diff === 'hard') stat('arcadeHard');
       endOverlay('🏆 Arcade terminée !', 'Score final : ' + A.score + ' — ' + A.total + ' victoires d\'affilée avec ' + CHARS[A.ci].name + ' !', btn('Rejouer', () => startArcade(A.ci, A.diff, A.cs), 'big'), btn('Menu principal', showMenu));
@@ -4082,7 +4120,7 @@ function showEvents() {
 }
 
 // ================================================================ MODE CLASSIC (6 combats puis un boss)
-const BEST_CHAR = () => { const e = Object.entries(STATS.used).sort((a, b) => b[1] - a[1])[0]; return e && CHAR_BY_ID[e[0]] !== undefined ? CHAR_BY_ID[e[0]] : CHAR_BY_ID['0025']; };
+const BEST_CHAR = () => { const e = Object.entries(STATS.used).sort((a, b) => b[1] - a[1])[0]; return e && CHAR_BY_ID[e[0]] !== undefined ? CHAR_BY_ID[e[0]] : CHAR_BY_ID['0001']; };
 function startClassic(ci, shiny) {
   G.classic = { n:1, total:6, ci, cs:!!shiny, opp:null, os:false, lvl:3, stage:0, items:'normal' };
   classicIntro();
@@ -4109,6 +4147,110 @@ function classicEnd(won) {
     if (K.n >= K.total) { stat('classic'); endOverlay('🎖️ Mode Classic terminé !', 'Vous avez remporté les ' + K.total + ' combats avec ' + CHARS[K.ci].name + ' !', btn('Rejouer', () => startClassic(K.ci, K.cs), 'big'), btn('Menu principal', showMenu)); }
     else endOverlay('Victoire !', 'Combat ' + K.n + ' / ' + K.total + ' remporté', btn('Continuer', () => { K.n++; classicIntro(); }, 'big go'), btn('Abandonner', showMenu));
   } else endOverlay('Défaite…', 'Vous vous arrêtez au combat ' + K.n + ' / ' + K.total, btn('Réessayer ce combat', classicIntro, 'big'), btn('Menu principal', showMenu));
+}
+
+// ================================================================ BOUTIQUE : démarre avec les 3 starters, achète les autres avec les pièces de l'Arcade
+const STARTER_IDS = ['0001', '0004', '0007'];
+const charPrice = ch => 200 + (parseInt(ch.id, 10) % 5) * 150 + (ch.weight >= 120 ? 100 : 0);
+function famUnlocked(chId) { return STARTER_IDS.includes(chId) || !!(STATS.roster && STATS.roster[chId]) || !!(STATS.used && STATS.used[chId]); }
+function addWallet(n) { if (n > 0) { STATS.coins = (STATS.coins || 0) + Math.round(n); saveStats(); } }
+function addMastery(chId) { const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); if (M.char === chId) M.streak++; else { M.char = chId; M.streak = 1; } M.best = Math.max(M.best || 0, M.streak); }
+function breakMastery() { const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); M.streak = 0; }
+function showBuyChar(idx, fi) {
+  const ch = CHARS[idx], price = charPrice(ch), coins = STATS.coins || 0, ok = coins >= price;
+  show(false, h('div', { class:'box' }, h('div', { class:'title sm' }, '🔒 ' + ch.name),
+    h('div', { class:'favrow' }, portraitEl(ch, false, 'sp'), h('div', null, h('b', null, 'Prix : ' + price + ' 🪙'), h('div', { class:'hint' }, 'Vos pièces : ' + coins + ' 🪙 — gagnez-en en finissant des combats d\'Arcade.'))),
+    h('div', { class:'row' }, btn('← Retour', () => showSelect(), 'big'), btn(ok ? 'Acheter et choisir' : 'Pas assez de pièces', () => {
+      if (STATS.coins < price) return; STATS.coins -= price; STATS.roster[ch.id] = 1; checkAchv(); saveStats(); sfx('item'); toast('✅ ' + ch.name + ' débloqué !');
+      if (editable(S.active)) { S.slots[S.active].char = idx; S.slots[S.active].shiny = false; if (S.mode === 'host') lobbySend(); }
+      showSelect();
+    }, 'big go'))));
+}
+
+// ================================================================ BOSS ORIGINAUX (Boss Rush) — pas des Pokémon, à la Smash Bros
+const OBOSS_DEFS = [
+  { id:'OB01', name:'Golem de lave', color:'#ff6a2a', color2:'#7a2410', art:'golem', icon:'🌋', from:'0143', w:92, h:116, weight:185, speed:235, jump:590 },
+  { id:'OB02', name:'Reine des glaces', color:'#7fd8ff', color2:'#2a6a9a', art:'glace', icon:'❄️', from:'0131', w:82, h:112, weight:145, speed:265, jump:640 },
+  { id:'OB03', name:'Chevalier d\'ombre', color:'#8a5ad8', color2:'#2a1848', art:'ombre', icon:'🗡️', from:'0094', w:78, h:108, weight:150, speed:290, jump:650 },
+  { id:'OB04', name:'Titan du tonnerre', color:'#ffd93b', color2:'#7a5410', art:'tonnerre', icon:'⚡', from:'0149', w:96, h:120, weight:195, speed:245, jump:610 },
+];
+const OBOSS = {}, BOSSRUSH_IDS = [];
+for (const d of OBOSS_DEFS) {
+  const b = CHAR_BY_ID[d.from], ch = Object.assign({}, b, { id:d.id, name:d.name, color:d.color, color2:d.color2, oboss:d.art, icon:d.icon, w:d.w, h:d.h, weight:d.weight, speed:d.speed, jump:d.jump, size:'XL', mega:false, custom:null, baseId:null, pmd:null });
+  OBOSS[d.id] = CHARS.length; BOSSRUSH_IDS.push(d.id); CHARS.push(ch);
+}
+function startBossrush(ci, shiny) { G.bossrush = { n:1, total:BOSSRUSH_IDS.length, ci, cs:!!shiny, t0:Date.now() }; bossrushIntro(); }
+function bossrushIntro() {
+  const B = G.bossrush, bi = OBOSS[BOSSRUSH_IDS[B.n - 1]], ch = CHARS[bi], lvl = Math.min(9, 5 + B.n);
+  show(false, h('div', { class:'title sm' }, '💀 Boss Rush — ' + B.n + ' / ' + B.total),
+    h('div', { class:'versus' }, h('div', null, portraitEl(CHARS[B.ci], B.cs, 'sp'), h('div', null, CHARS[B.ci].name + (B.cs ? ' ✨' : ''))), h('div', { class:'vs' }, 'VS'),
+      h('div', null, h('div', { style:'font-size:64px;line-height:1' }, ch.icon), h('div', null, ch.name + ' (CPU ' + lvl + ')'))),
+    h('div', { class:'hint' }, 'Un boss original, géant et à 3 vies. À 55 % et 110 % de dégâts, il s\'enrage : frappez-le dans le dos et esquivez ses éclairs annoncés.'),
+    h('div', { class:'row' }, btn('← Abandonner', showMenu), btn('Combattre !', () => {
+      launchMatch({ mode:'bossrush', stage:-1, stocks:3, teams:true, itemsOverride:'rare',
+        fighters:[{ char:B.ci, shiny:B.cs, kind:'human', slot:0, team:0, stocks:3, noEvo:true }, { char:bi, kind:'cpu', lvl, slot:1, team:1, stocks:3, big:true, boss:true, noEvo:true }] });
+    }, 'big go')));
+}
+function bossrushEnd(won) {
+  const B = G.bossrush, ch = CHARS[OBOSS[BOSSRUSH_IDS[B.n - 1]]];
+  if (won) {
+    if (B.n >= B.total) {
+      const secs = Math.round((Date.now() - B.t0) / 1000); stat('bossrush'); addWallet(150);
+      endOverlay('💀 Boss Rush terminé !', 'Les 4 boss vaincus en ' + secs + ' s — +150 🪙', btn('Rejouer', () => startBossrush(B.ci, B.cs), 'big'), btn('Menu principal', showMenu));
+    } else endOverlay('Boss vaincu !', ch.icon + ' ' + ch.name + ' est tombé · +40 🪙', btn('Continuer', () => { addWallet(40); B.n++; bossrushIntro(); }, 'big go'), btn('Abandonner', showMenu));
+  } else endOverlay('Défaite…', 'Vous tombez devant ' + ch.icon + ' ' + ch.name + ' (' + B.n + ' / ' + B.total + ')', btn('Réessayer ce boss', bossrushIntro, 'big'), btn('Menu principal', showMenu));
+}
+
+// ================================================================ MODE ALL-STARS : un combat par type
+const ALLSTAR_TYPES = [...new Set(CHARS.filter(c => TYPE_OF[c.id] !== undefined && !c.oboss).map(c => TYPE_OF[c.id]))];
+function startAllStars(ci, shiny) {
+  const order = ALLSTAR_TYPES.slice().sort(() => Math.random() - .5);
+  G.allstar = { n:1, total:order.length, ci, cs:!!shiny, order, opp:null, lvl:5, t0:Date.now() };
+  allstarIntro();
+}
+function allstarIntro() {
+  const A = G.allstar, type = A.order[A.n - 1];
+  const pool = CHARS.filter(c => TYPE_OF[c.id] === type && !c.oboss && !c.pmd && !c.mega && !c.custom);
+  A.opp = pool[Math.floor(Math.random() * pool.length)]; A.lvl = clampN(3 + Math.floor(A.n / 2.5), 3, 8);
+  const oc = A.opp;
+  show(false, h('div', { class:'title sm' }, '🌟 All-Stars — ' + A.n + ' / ' + A.total + ' · type ' + type),
+    h('div', { class:'versus' }, h('div', null, portraitEl(CHARS[A.ci], A.cs, 'sp'), h('div', null, CHARS[A.ci].name + (A.cs ? ' ✨' : ''))), h('div', { class:'vs' }, 'VS'),
+      h('div', null, portraitEl(oc, false, 'sp'), h('div', null, oc.name + ' (CPU ' + A.lvl + ')'))),
+    h('div', { class:'hint' }, 'Une seule vie chacun. Enchaînez les types sans perdre : le prochain adversaire est tiré au hasard dans le type suivant.'),
+    h('div', { class:'row' }, btn('← Abandonner', showMenu), btn('Combattre !', () => {
+      launchMatch({ mode:'allstar', stage:-1, stocks:1, itemsOverride:A.n % 3 === 0 ? 'frequent' : 'rare',
+        fighters:[{ char:A.ci, shiny:A.cs, kind:'human', slot:0, stocks:1, noEvo:true }, { char:oc.idx, kind:'cpu', lvl:A.lvl, slot:1, stocks:1, noEvo:true }] });
+    }, 'big go')));
+}
+function allstarEnd(won) {
+  const A = G.allstar;
+  if (won) {
+    if (A.n >= A.total) { const secs = Math.round((Date.now() - A.t0) / 1000); stat('allstar'); addWallet(200); endOverlay('🌟 All-Stars terminé !', 'Les ' + A.total + ' types vaincus en ' + secs + ' s — +200 🪙', btn('Rejouer', () => startAllStars(A.ci, A.cs), 'big'), btn('Menu principal', showMenu)); }
+    else endOverlay('Type ' + A.order[A.n - 1] + ' vaincu !', A.n + ' / ' + A.total + ' · +20 🪙', btn('Continuer', () => { addWallet(20); A.n++; allstarIntro(); }, 'big go'), btn('Abandonner', showMenu));
+  } else endOverlay('Défaite…', 'Vous vous arrêtez au type ' + A.order[A.n - 1] + ' (' + A.n + ' / ' + A.total + ')', btn('Réessayer ce type', allstarIntro, 'big'), btn('Menu principal', showMenu));
+}
+
+// ================================================================ CLASSEMENT (accueil) : maîtrise Pokémon locale + Elo en ligne
+async function showLeaderboard() {
+  const M = STATS.mastery || { char:null, streak:0, best:0 };
+  const mch = M.char && CHAR_BY_ID[M.char] !== undefined ? CHARS[CHAR_BY_ID[M.char]] : null;
+  const local = h('div', { class:'panel txt' }, mch && M.best > 0
+    ? h('div', { class:'favrow' }, portraitEl(mch, false, 'sp'), h('div', null, h('b', null, 'Meilleure série : ' + M.best + ' victoire' + (M.best > 1 ? 's' : '') + ' d\'affilée'), h('div', { class:'hint' }, 'Pokémon : ' + mch.name + ' · série actuelle : ' + (M.streak || 0) + ' — gagnez des combats d\'affilée avec le même Pokémon pour monter.')))
+    : h('div', { class:'hint' }, 'Aucune série en cours : gagnez des combats d\'affilée avec un seul et même Pokémon. Votre Pokémon et votre série s\'afficheront ici.'));
+  const eBox = h('div', { class:'panel txt' }, h('div', { class:'hint' }, 'Chargement du classement en ligne…'));
+  const mBox = h('div', { class:'panel txt' }, h('div', { class:'hint' }, 'Chargement du classement en ligne…'));
+  show(false, h('div', { class:'title sm' }, '🏆 Classement'),
+    h('div', { class:'sub' }, '👑 Maîtrise Pokémon (votre meilleure série de victoires avec un seul Pokémon)'), local,
+    h('div', { class:'sub' }, '🌐 Elo en ligne (combats en ligne, compte requis)'),
+    h('div', { class:'panel txt' }, h('b', null, 'Classement Elo')), eBox,
+    h('div', { class:'panel txt' }, h('b', null, 'Classement maîtrise')), mBox,
+    h('div', { class:'row' }, btn('← Menu', showMenu, 'big')));
+  const fill = (el, arr, fmt) => { el.innerHTML = ''; if (!arr || !arr.length) { el.appendChild(h('div', { class:'hint' }, 'Aucun joueur classé pour l\'instant.')); return; } arr.forEach((e, i) => el.appendChild(h('div', null, h('b', null, (i + 1) + '. ' + e.user), ' — ' + fmt(e)))); };
+  try {
+    const r = await pubFetch('/api/leaderboard'), j = await r.json();
+    fill(eBox, j.elo, e => (e.elo || 1000) + ' Elo');
+    fill(mBox, j.mastery, e => { const c = e.char && CHAR_BY_ID[e.char] !== undefined ? CHARS[CHAR_BY_ID[e.char]] : null; return (c ? c.name : (e.char || '?')) + ' · ' + e.best + ' victoire' + (e.best > 1 ? 's' : '') + ' d\'affilée'; });
+  } catch (e) { eBox.innerHTML = ''; eBox.appendChild(h('div', { class:'hint' }, 'Serveur indisponible ou hors ligne : le classement Elo s\'affiche dès que le serveur du jeu répond. Connectez-vous pour y figurer.')); mBox.innerHTML = ''; mBox.appendChild(h('div', { class:'hint' }, 'Classement en ligne indisponible hors ligne.')); }
 }
 // ================================================================ MUSIQUE PROCÉDURALE (un thème par décor, intensité dynamique)
 const MTHEMES = {
@@ -4790,6 +4932,7 @@ function showMenu() {
     { icon:'🌐', title:'EN LIGNE', sub:'Salons · Amis · Survie coop', color:'#22b36a', desc:'Jusqu\'à 8 joueurs : hébergez un salon, rejoignez un code, invitez vos amis ou jouez la Survie en coopération.', fn:() => bmGo(menuOnline) },
     { icon:'👤', title:'VESTIAIRE', sub:'Profil · Succès · Fusions', color:'#8a4bd6', desc:'Statistiques, succès, compte et sauvegarde, amis et atelier de fusion de Pokémon.', fn:() => bmGo(menuLocker) },
     { icon:'⚙️', title:'OPTIONS', sub:'Touches · Manette · Son', color:'#d79a1a', desc:'Commandes, manette, tactile, qualité, musique, plein écran et crédits.', fn:() => bmGo(menuOptions) },
+    { icon:'🏆', title:'CLASSEMENT', sub:'Maîtrise · Elo en ligne', color:'#e8a41a', desc:'Classement par maîtrise Pokémon (victoires d\'affilée avec un seul Pokémon) et par Elo en ligne.', fn:() => bmGo(() => showLeaderboard()) },
   ], { hub:true, desc:'Choisissez une catégorie.' });
 }
 function menuSolo() { bmView('Solo', [
@@ -4816,7 +4959,8 @@ function menuOnline() { bmView('En ligne', [
   { icon:'👥', title:'AMIS', sub:'Inviter · rejoindre', color:'#8a4bd6', desc:'Ajoutez des amis, voyez qui est en ligne et envoyez des invitations.', fn:() => bmGo(() => showFriends()) },
   BM_BACK(showMenu)]); }
 function menuLocker() { bmView('Vestiaire', [
-  { icon:'👤', title:'PROFIL', sub:'Stats · succès', color:'#8a4bd6', desc:'Vos statistiques, votre Pokémon favori et les 22 succès à débloquer.', fn:() => bmGo(() => showProfile()) },
+  { icon:'👤', title:'PROFIL', sub:'Stats · succès · collection', color:'#8a4bd6', desc:'Vos statistiques, votre Pokémon favori, vos pièces, les Pokémon débloqués et les succès.', fn:() => bmGo(() => showProfile()) },
+  { icon:'🏆', title:'CLASSEMENT', sub:'Maîtrise · Elo en ligne', color:'#e8a41a', desc:'Classement par maîtrise Pokémon et par Elo en ligne.', fn:() => bmGo(() => showLeaderboard()) },
   { icon:'🏅', title:'SAISON', sub:'Défis · récompenses · cosmétiques', color:'#d79a1a', desc:'Gagnez de l\'XP, relevez les 3 défis de la semaine et débloquez auras, traînées, cadres et titres.', fn:() => bmGo(() => showSeason()) },
   { icon:'☁️', title:'COMPTE', sub:'Sauvegarde · synchro', color:'#2b7be6', desc:'Créez un compte pour synchroniser votre progression, ou exportez un fichier de sauvegarde.', fn:() => bmGo(() => showAccount()) },
   { icon:'🧬', title:'FUSIONS', sub:'Atelier de fusion', color:'#c24ab8', desc:'Combinez la tête, le corps et la queue de trois Pokémon pour créer le vôtre.', fn:() => bmGo(() => showFusion(showMenu)) },
@@ -6465,6 +6609,7 @@ function setupMatch(cfg, si, sps) {
     if (fc.startItem) { f.held = fc.startItem; f.uses = ITEMS[fc.startItem].uses || 0; }
     if (fc.hidden) { f.hidden = true; f.stocks = 0; f.state = 'dead'; f.dead = 1e9; } f.tx = x; f.ty = def.spawn[1];
     if (fc.big) f.ch = Object.assign({}, f.ch, { weight:Math.round(f.ch.weight * 1.15) });
+    if (fc.boss) { f.boss = true; f.giant = 1e9; f.phase = 1; f.bt = 6; f.maxStocks = f.stocks; }
     return f;
   });
   G.projs = []; G.sparks = []; G.hitstop = 0; G.shake = 0; G.winner = -1; G.endT = 0; G.time = 0; G.stepN = 0;
@@ -6576,7 +6721,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 showTitle();
-window.__pb = { G, SET, HS, getS: () => S, MEGA_OF, MEGAS_OF_FAM, CANON_FORMS, SPECIAL_FORMS, megaEvolve, tryMega, NEW_STAGES, SEA, addXp, weeklyCheck, showSeason, trainTick, talentKey, TAL_ACT, archCmd, archIdOf, typeMult, bossTick, trainInit, RULES, spawnWave, FAVS, favSet, favDel, NEWDEX_SKIPPED, CHARS, CHAR_BY_ID, talentsOf, applyHit, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, lowfx: () => LOWFX, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, showEvents, EVENTS, startEvent, startClassic, classicEnd, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };
+window.__pb = { G, SET, HS, getS: () => S, MEGA_OF, MEGAS_OF_FAM, CANON_FORMS, SPECIAL_FORMS, megaEvolve, tryMega, NEW_STAGES, SEA, addXp, weeklyCheck, showSeason, trainTick, talentKey, TAL_ACT, archCmd, archIdOf, typeMult, bossTick, trainInit, RULES, spawnWave, FAVS, favSet, favDel, NEWDEX_SKIPPED, CHARS, CHAR_BY_ID, talentsOf, applyHit, saveStats, ACC, accAuth, showAccount, showFriends, saveBundle, mergeBundle, REP, MUS, startReplay, envTick, navMove, showPublicRooms, PS, applyStatus, evoInfo, evolveFighter, isFoe, startUlt, chargeBar, launch, chargeBar, launch, startUlt, hitBall, ultOf, ultTypeOf, TYPE_OF, ULT_BY_TYPE, updateHazards, onlineCount, lobbySend, hostConnClosed, MAXP, applyQuality, THEMES, fpsAvg: () => fpsAvg, qual: () => QUAL, lowfx: () => LOWFX, makeCustom, evoMenu, showFusion, randomForm, BASE_FORMS, FAMILIES, FAM_OF, CHAR_BY_ID, CUSTOMS, refOf, idxOf, loadSprites, ITEMS, ITEM_KEYS, cam, saveSettings, showSettings, buildTouch, spawnItem, pickupItem, padInfo, keys, hintText, CHARS, STAGES, NET, launchMatch, setupMatch, stepGame, showMenu, showSelect, startArcade, aiInput, sendSnap, applySnap, drawFight, makeFighter, blank, arcadeRoute, showProfile, showDaily, showEvents, EVENTS, startEvent, startClassic, classicEnd, startBossrush, bossrushEnd, startAllStars, allstarEnd, OBOSS, OBOSS_DEFS, showLeaderboard, showBuyChar, STARTER_IDS, famUnlocked, charPrice, STATS, packInput, unpackInput, readInput, keys, pressed, onMatchEnd };
 
 })();
 </script>

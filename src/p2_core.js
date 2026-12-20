@@ -430,8 +430,11 @@ function applyHit(victim, att, dmg, base, gr, ang, dirSign, px, py, spec) {
       statTech(victim, 'parries');
       return;
     }
-    victim.shield -= dmg * 1.3 + 4;
-    victim.vx += dirSign * 150; if (att.state === 'attack') att.vx -= dirSign * 90;
+    // bouclier directionnel : le stick vers l'attaquant renforce le bouclier, le stick opposé le fragilise
+    let sMul = 1; const sinp = victim.kind === 'human' && G.localIn ? G.localIn[victim.slot] : null;
+    if (sinp) { const tw = dirSign > 0 ? sinp.left : sinp.right, aw = dirSign > 0 ? sinp.right : sinp.left; if (tw) sMul = .55; else if (aw) sMul = 1.45; }
+    victim.shield -= (dmg * 1.3 + 4) * sMul;
+    victim.vx += dirSign * (sMul < 1 ? 70 : 190); if (att.state === 'attack') att.vx -= dirSign * 90;
     fxSparks(px, py, '#9fd8ff', 6, 160); fxSfx('shield');
     if (victim.shield <= 0) shieldBreak(victim);
     return;
@@ -681,7 +684,7 @@ function stepFree(f, inp, dt) {
 function stepAttack(f, inp, dt) {
   const m = f.move, ch = f.ch;
   if (m.chg && f.mt >= m.hs * .45 && f.mt < m.hs * .9 && inp.atk && f.charge < 1 && f.grounded) {   // attaque maintenue : le coup se fige puis se charge
-    if (f.atkHold >= .14) { f.charge = Math.min(1, f.charge + dt / .85); f.cm = 1 + .65 * f.charge; if (Math.random() < .35) fxSparks(f.x + f.face * 14, f.y - f.ch.h / 2, f.charge > .9 ? '#ff5a3a' : '#ffe45a', 1, 120); }
+    if (f.atkHold >= .14) { f.charge = Math.min(1, f.charge + dt / .9); f.cm = 1 + .9 * f.charge; if (Math.random() < .35) fxSparks(f.x + f.face * 14, f.y - f.ch.h / 2, f.charge > .9 ? '#ff5a3a' : '#ffe45a', 1, 120); }
     f.vx = approach(f.vx, 0, 2400 * dt);
     return;
   }
@@ -724,7 +727,7 @@ function stepAttack(f, inp, dt) {
       if (!vulnerable(foe) || !overlap(A, bodyRect(foe))) continue;
       f.hitSet.add(foe);
       const ds = (m.flip ? -f.face : f.face), rad = (m.kind === 'slam') ? (Math.sign(foe.x - f.x) || f.face) : ds;
-      applyHit(foe, f, m.dmg * f.cm, m.base * (1 + (f.cm - 1) * .8), m.gr, m.ang, rad, A.x + A.w / 2, A.y + A.h / 2, !!m.kind);
+      applyHit(foe, f, m.dmg * f.cm, m.base * (1 + (f.cm - 1) * 1.15), m.gr, m.ang, rad, A.x + A.w / 2, A.y + A.h / 2, !!m.kind);
     }
     if (G.ball && m.kind !== 'grab' && !f.hitSet.has('ball') && overlap(A, { x:G.ball.x - 30, y:G.ball.y - 30, w:60, h:60 })) { f.hitSet.add('ball'); hitBall(f); }
   }
@@ -1096,6 +1099,7 @@ function stepGame() {
   if (G.cd > 0) { G.cd -= DT; if (G.cd <= 0) G.go = .7; return; }
   if (G.hitstop > 0) { G.hitstop -= DT; return; }
   G.time += DT;
+  if (G.cfg.mode === 'bossrush') for (const f of G.fighters) if (f.boss && f.stocks > 0 && f.state !== 'dead') bossTick(f, DT);
   if (G.stage.morphAlt) {                                  // décor à transformations : les plateformes changent de disposition
     G.morphT -= DT;
     if (G.morphT <= 0) {
