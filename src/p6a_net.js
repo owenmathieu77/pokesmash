@@ -74,6 +74,7 @@ function hostConnClosed(c) {
 function hostOnData(c, m) {
   if (m.t === 'pick') {
     if (S && S.slots[c.slot]) { S.slots[c.slot].char = m.c < 0 ? -1 : idxOf(m.c); S.slots[c.slot].shiny = !!m.s; S.slots[c.slot].lock = !!m.l; lobbySend(); if (G.scene === 'menu') showSelect(); }
+    if (typeof RANKED !== 'undefined' && RANKED && RANKED.waitPick && c.slot === 1 && S.slots[1].char >= 0) { RANKED.waitPick = false; RANKED.done = true; launchMatch({ mode:'host', ranked:true, stage:-1, stocks:3, teams:true, rule:'normal', fighters:[{ char:S.slots[0].char, shiny:!!S.slots[0].shiny, kind:'human', slot:0, team:0, stocks:3 }, { char:S.slots[1].char, shiny:!!S.slots[1].shiny, kind:'remote', slot:1, team:1, stocks:3, conn:(NET.conns.find(x => x.slot === 1) || {}).conn }] }); }
   } else if (m.t === 'in') {
     const f = G.fighters.find(x => x.conn === c); if (!f || f.kind !== 'remote') return;
     const i = unpackInput(m.b), n = f.netIn;

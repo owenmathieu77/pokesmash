@@ -131,6 +131,7 @@ function menuGroup() { bmView('Groupe', [
   { icon:'🥇', title:'TOURNOI', sub:'Entre amis, sur un écran', color:'#d79a1a', desc:'Tournoi à 4 joueurs humains et CPU, chacun son tour au match.', fn:() => bmGo(() => showSelect('tour')) },
   BM_BACK(showMenu)]); }
 function menuOnline() { bmView('En ligne', [
+  { icon:'🎯', title:'MATCH CLASSÉ', sub:'5 s de recherche · sinon bot 5-9', color:'#e8a41a', desc:'Recherche un adversaire en ligne pendant 5 secondes. Sinon un bot de niveau 5 à 9 vous affronte : l\'Elo gagné ou perdu dépend de sa difficulté.', fn:() => netRankedFlow() },
   { icon:'🌐', title:'HÉBERGER', sub:'Créer un salon', color:'#22b36a', desc:'Créez un salon (code à 6 caractères) pour jusqu\'à 8 joueurs : combat, équipes, tournoi ou Survie.', fn:() => netHostFlow() },
   { icon:'🔑', title:'REJOINDRE', sub:'Saisir un code', color:'#1c9ac0', desc:'Entrez le code d\'un salon pour rejoindre vos amis.', fn:() => netJoinFlow() },
   { icon:'🌍', title:'SALONS PUBLICS', sub:'Parties ouvertes', color:'#2b7be6', desc:'Liste des salons publics (nécessite le serveur du jeu).', fn:() => bmGo(() => showPublicRooms()) },

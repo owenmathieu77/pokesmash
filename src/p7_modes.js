@@ -1,9 +1,9 @@
 // ================================================================ STATISTIQUES, SUCCÈS ET PROFIL
 const STATS_KEY = 'pokesmash.stats';
 function loadStats() {
-  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, techs:0, parries:0, classic:0, bossrush:0, allstar:0, coins:0, roster:{}, mastery:{ char:null, streak:0, best:0 }, used:{}, byChar:{}, achv:{} };
+  const d = { kos:0, deaths:0, matches:0, wins:0, train:0, ults:0, playMs:0, online:0, evos:0, ledges:0, balls:0, fusions:0, hordeBest:0, arcade:0, arcadeHard:0, tour:0, daily:0, team:0, shinyWins:0, techs:0, parries:0, classic:0, bossrush:0, allstar:0, coins:0, elo:1000, roster:{}, mastery:{ char:null, streak:0, best:0 }, used:{}, byChar:{}, achv:{} };
   try { Object.assign(d, JSON.parse(localStorage.getItem(STATS_KEY) || '{}')); } catch (e) { /* stockage indisponible */ }
-  d.used = d.used || {}; d.achv = d.achv || {}; d.byChar = d.byChar || {}; d.roster = d.roster || {}; d.mastery = Object.assign({ char:null, streak:0, best:0 }, d.mastery || {}); d.coins = d.coins || 0; return d;
+  d.used = d.used || {}; d.achv = d.achv || {}; d.byChar = d.byChar || {}; d.roster = d.roster || {}; d.mastery = Object.assign({ char:null, streak:0, best:0 }, d.mastery || {}); d.coins = d.coins || 0; d.elo = d.elo || 1000; return d;
 }
 let STATS = loadStats(), statAcc = 0;
 function saveStats() { try { localStorage.setItem(STATS_KEY, JSON.stringify(STATS)); } catch (e) { /* ignoré */ } accDirty(); }
@@ -89,7 +89,7 @@ function showProfile() {
       card('Combats', STATS.matches), card('Victoires', STATS.wins + (STATS.matches ? ' (' + Math.round(100 * STATS.wins / STATS.matches) + ' %)' : '')), card('K.O. infligés', STATS.kos), card('Vies perdues', STATS.deaths),
       card('Ultimes', STATS.ults), card('Évolutions', STATS.evos), card('Temps de jeu', fmt(STATS.playMs)), card('Record Survie', 'vague ' + STATS.hordeBest),
       card('Arcades terminées', STATS.arcade), card('Tournois gagnés', STATS.tour), card('Défis du jour', STATS.daily), card('Pokémon utilisés', Object.keys(STATS.used).length),
-      card('Techs au sol', STATS.techs || 0), card('Parades parfaites', STATS.parries || 0), card('Classic terminés', STATS.classic || 0), card('Boss Rush terminés', STATS.bossrush || 0), card('All-Stars terminés', STATS.allstar || 0), card('Pièces 🪙', STATS.coins || 0)),
+      card('Techs au sol', STATS.techs || 0), card('Parades parfaites', STATS.parries || 0), card('Classic terminés', STATS.classic || 0), card('Boss Rush terminés', STATS.bossrush || 0), card('All-Stars terminés', STATS.allstar || 0), card('Pièces 🪙', STATS.coins || 0), card('Elo 🎯', STATS.elo || 1000)),
       h('div', { class:'sub' }, '📊 Statistiques par Pokémon (vos combats)'),
       h('div', { class:'panel txt' }, ...Object.entries(STATS.byChar).filter(([id]) => CHAR_BY_ID[id] !== undefined).sort((a, b) => b[1].m - a[1].m).slice(0, 8).map(([id, b]) => h('div', null, h('b', null, CHARS[CHAR_BY_ID[id]].name), ' — ' + b.m + ' combat' + (b.m > 1 ? 's' : '') + ' · ' + (b.m ? Math.round(100 * b.w / b.m) : 0) + ' % de victoires · ' + b.k + ' K.O.')), Object.keys(STATS.byChar).length ? null : h('div', { class:'hint' }, 'Jouez un combat pour remplir ce tableau.')),
       fch ? h('div', { class:'favrow' }, portraitEl(fch, false, 'sp'), h('div', null, h('b', null, 'Pokémon favori : ' + fch.name), h('div', { class:'hint' }, fav[1] + ' combats'))) : null),
@@ -386,7 +386,7 @@ function classicEnd(won) {
 
 // ================================================================ BOUTIQUE : démarre avec les 3 starters, achète les autres avec les pièces de l'Arcade
 const STARTER_IDS = ['0001', '0004', '0007'];
-const charPrice = ch => 200 + (parseInt(ch.id, 10) % 5) * 150 + (ch.weight >= 120 ? 100 : 0);
+const charPrice = ch => ch.pmd ? 1500 : 200 + (parseInt(ch.id, 10) % 5) * 150 + (ch.weight >= 120 ? 100 : 0);
 function famUnlocked(chId) { return STARTER_IDS.includes(chId) || !!(STATS.roster && STATS.roster[chId]) || !!(STATS.used && STATS.used[chId]); }
 function addWallet(n) { if (n > 0) { STATS.coins = (STATS.coins || 0) + Math.round(n); saveStats(); } }
 function addMastery(chId) { const M = STATS.mastery || (STATS.mastery = { char:null, streak:0, best:0 }); if (M.char === chId) M.streak++; else { M.char = chId; M.streak = 1; } M.best = Math.max(M.best || 0, M.streak); }
@@ -476,6 +476,7 @@ async function showLeaderboard() {
   const mBox = h('div', { class:'panel txt' }, h('div', { class:'hint' }, 'Chargement du classement en ligne…'));
   show(false, h('div', { class:'title sm' }, '🏆 Classement'),
     h('div', { class:'sub' }, '👑 Maîtrise Pokémon (votre meilleure série de victoires avec un seul Pokémon)'), local,
+    h('div', { class:'panel txt' }, h('b', null, '🎯 Votre Elo local : ' + (STATS.elo || 1000)), h('div', { class:'hint' }, 'Le match classé se lance depuis le menu En ligne : recherche de 5 s, puis bot de niveau 5 à 9. Plus le bot est fort, plus la victoire rapporte d\'Elo et moins la défaite en coûte.')),
     h('div', { class:'sub' }, '🌐 Elo en ligne (combats en ligne, compte requis)'),
     h('div', { class:'panel txt' }, h('b', null, 'Classement Elo')), eBox,
     h('div', { class:'panel txt' }, h('b', null, 'Classement maîtrise')), mBox,
@@ -486,4 +487,57 @@ async function showLeaderboard() {
     fill(eBox, j.elo, e => (e.elo || 1000) + ' Elo');
     fill(mBox, j.mastery, e => { const c = e.char && CHAR_BY_ID[e.char] !== undefined ? CHARS[CHAR_BY_ID[e.char]] : null; return (c ? c.name : (e.char || '?')) + ' · ' + e.best + ' victoire' + (e.best > 1 ? 's' : '') + ' d\'affilée'; });
   } catch (e) { eBox.innerHTML = ''; eBox.appendChild(h('div', { class:'hint' }, 'Serveur indisponible ou hors ligne : le classement Elo s\'affiche dès que le serveur du jeu répond. Connectez-vous pour y figurer.')); mBox.innerHTML = ''; mBox.appendChild(h('div', { class:'hint' }, 'Classement en ligne indisponible hors ligne.')); }
+}
+
+// ================================================================ MATCH CLASSÉ : 5 s de recherche, puis bot niveau 5 à 9 (Elo selon la difficulté)
+const RANKED_WAIT = 5000;
+let RANKED = null;
+const rankedDelta = (won, lvl) => won ? 8 + 4 * (lvl - 5) : -(8 + 4 * (9 - lvl));
+function rankedEnd(cfg, won) {
+  const lvl = cfg.botLvl || 5, d = rankedDelta(won, lvl), before = STATS.elo || 1000;
+  STATS.elo = Math.max(100, before + d);
+  const mch = won && G.fighters[0] ? G.fighters[0].ch.id : null;
+  if (mch) addMastery(mch); else breakMastery();
+  checkAchv(); saveStats();
+  if (ACC.token) { try { accFetch('POST', '/api/profile-stats', { eloDelta: d, mastery: mch && STATS.mastery ? { char: mch, best: STATS.mastery.best || 0 } : null }).catch(() => {}); } catch (e) { /* hors ligne */ } }
+  endOverlay(won ? '🎯 Match classé gagné !' : '🎯 Match classé perdu…', 'Bot niveau ' + lvl + ' · Elo : ' + before + ' → ' + STATS.elo + ' (' + (d > 0 ? '+' : '') + d + ')', btn('Rejouer un match classé', netRankedFlow, 'big'), btn('Menu principal', showMenu));
+}
+async function netRankedFlow() {
+  show(false, h('div', { class:'title sm' }, '🎯 Match classé'), h('div', { class:'sub' }, 'Recherche d\'un adversaire…'), h('div', { class:'hint' }, 'Si personne ne répond en 5 secondes, un bot prend le relais.'));
+  const al = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = ''; for (let i = 0; i < 6; i++) code += al[Math.floor(Math.random() * al.length)];
+  const token = RANKED = { code, waitPick:false, done:false };
+  let peer = null;
+  setTimeout(() => {                                     // 5 s : aucun adversaire → bot niveau 5 à 9
+    if (token.done || RANKED !== token) return;
+    token.done = true; RANKED = null;
+    try { pubFetch('/api/ranked/' + code, { method:'DELETE' }).catch(() => {}); } catch (e) { /* ignoré */ }
+    const lvl = 5 + Math.floor(Math.random() * 5);
+    show(false, h('div', { class:'box' }, h('div', { class:'title sm' }, '🤖 Aucun adversaire trouvé'),
+      h('div', { class:'sub' }, 'Un bot de niveau ' + lvl + ' vous affronte.'),
+      h('div', { class:'hint' }, 'Victoire : +' + rankedDelta(true, lvl) + ' Elo · Défaite : ' + rankedDelta(false, lvl) + ' Elo. Votre Elo : ' + (STATS.elo || 1000) + '.'),
+      h('div', { class:'row' }, btn('← Annuler', () => { netClose(); showMenu(); }), btn('Combattre !', () => {
+        launchMatch({ mode:'ranked', ranked:true, botLvl:lvl, stage:-1, stocks:3, teams:true,
+          fighters:[{ char:BEST_CHAR(), kind:'human', slot:0, team:0, stocks:3 }, { char:randomForm(), kind:'cpu', lvl, slot:1, team:1, stocks:3 }] });
+      }, 'big go'))));
+  }, RANKED_WAIT);
+  try {                                                  // rejoindre un joueur déjà en attente (salon PeerJS)
+    const r = await pubFetch('/api/ranked', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ code }) }), j = await r.json();
+    if (token.done) return;
+    if (j.peer) { token.done = true; RANKED = null; netClose(); netJoinFlow(j.peer); return; }
+  } catch (e) { /* serveur absent : on attendra le bot */ }
+  try { await loadPeerJS(); peer = new Peer('pbrawl-' + code); } catch (e) { peer = null; }
+  if (!peer || token.done) return;
+  netClose(); NET.peer = peer; NET.role = 'host'; NET.code = code; S = newSelect('host');
+  peer.on('error', () => {});
+  peer.on('connection', conn => {
+    conn.on('open', () => {
+      if (token.done) { try { conn.close(); } catch (e) { /* ignoré */ } return; }
+      token.done = true;
+      const entry = { conn, slot:1, ready:false }; NET.conns.push(entry);
+      S.slots = [{ kind:'human', char:BEST_CHAR(), shiny:false, team:0 }, { kind:'remote', char:-1, shiny:false, lvl:5, team:1 }, { kind:'off', char:STARTER_IDS[0], shiny:false, lvl:5, team:0 }, { kind:'off', char:STARTER_IDS[0], shiny:false, lvl:5, team:0 }];
+      S.stocks = 3; S.stage = -1; token.waitPick = true; lobbySend();
+    });
+    conn.on('data', m => hostOnData(entry, parseMsg(m)));
+    conn.on('close', () => hostConnClosed(entry));
+  });
 }

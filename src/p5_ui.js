@@ -49,7 +49,7 @@ function showHelp() {
     h('div', { class:'panel txt' },
       h('p', null, h('b', null, 'Touches = positions physiques : '), 'sur AZERTY, appuyez sur ZQSD à la place de WASD.'),
       h('p', null, h('b', null, 'Choix du Pokémon : '), 'cliquez un Pokémon pour choisir son évolution (ex. Axoloto → Maraiste, les 8 évolutions d\'Évoli…) et l\'activer en chromatique ✨. 🎲 = hasard. Les touches se reprogramment dans ⚙️ Paramètres.'),
-      h('p', null, h('b', null, 'Atelier de fusion 🧬 : '), 'choisissez la tête d\'un Pokémon, le corps d\'un autre et la queue d\'un troisième : il est créé le temps de la session et placé en premier dans le menu. Tête = spécial neutre, corps = taille/poids/remontée, queue = spéciaux côté/bas et vitesse. Les fusions légendaires (Kyurem Blanc et Kyurem Noir) sont déjà prêtes dans la grille, marquées 🧬.'),
+      h('p', null, h('b', null, 'Atelier de fusion 🧬 : '), 'choisissez la tête d\'un Pokémon, le corps d\'un autre et la queue d\'un troisième : il est créé le temps de la session et placé en premier dans le menu. Tête = spécial neutre, corps = taille/poids/remontée, queue = spéciaux côté/bas et vitesse. Les fusions légendaires (Kyurem Blanc et Kyurem Noir) s\'achètent dans la grille avec les pièces de l\'Arcade (🧬 🔒).'),
       h('p', null, h('b', null, 'Méga-évolutions ⚡ : '), 'de nombreux Pokémon ont une ou deux méga-évolutions (clic droit sur leur case ou bouton ▾, puis colonne ⚡). Elles changent le type, la puissance, le poids et la vitesse. En combat, si le stade n\'est pas verrouillé, le Pokémon méga-évolue tout seul dès que sa jauge Smash atteint 100 % : il garde son ultime prêt et redevient normal après un K.O.'),
       h('p', null, h('b', null, 'Objets : '), '🍒 baie · 💊 potion · 💪 force · 👟 vitesse · ⭐ étoile · 🛡 barrière · 💖 vie · 🍄 géant · 🌿 régénération · 🚀 sauts bonus · ⚡ éclair · ☄️ météores · 💣 bombe, 🔴 Poké Ball, 🧊 glaçon, 🍌 banane (à lancer avec attaque) · ⚔️ épée et 🔨 marteau (attaque = coup d\'arme).'),
       h('p', null, h('b', null, 'Attaque ultime ⭐ : '), 'la barre Smash se remplit quand vous infligez ou subissez des dégâts, et la Boule Smash flotte dans les airs : cassez-la en plusieurs coups. Quand vous brillez, un spécial neutre déclenche votre ultime, lié au type du Pokémon (Feu : tourbillon de flammes, Eau : raz-de-marée, Plante : jungle, Électrik : foudre, Dragon : colère draconique, Spectre : cauchemar…).'),
@@ -233,6 +233,11 @@ function showSelect(mode) {
       const ch = CHARS[i], ow = S.slots.map((sl, si) => (sl.kind !== 'off' && sl.char === i) ? si : -1).filter(x => x >= 0);
       if (q && !norm(ch.name).includes(q)) continue;
       if (S.tf && ultTypeOf(ch) !== S.tf) continue;
+      if (!famUnlocked(ch.id)) {                    // Kyurem Blanc / Noir : à acheter avec les pièces
+        const price = charPrice(ch);
+        roster.appendChild(tagCell(h('button', { class:'cell cust canon locked', title:'Fusion légendaire : ' + ch.name + ' — ' + price + ' 🪙', style:'opacity:.62;filter:grayscale(.7)', onclick:() => showBuyChar(i, -1) }, portraitEl(ch, false), h('span', null, '🔒 🧬 ' + ch.name), h('span', { class:'hint', style:'display:block;font-size:10px' }, price + ' 🪙')), -1, i));
+        continue;
+      }
       roster.appendChild(tagCell(h('button', { class:'cell cust canon', title:'Fusion légendaire : ' + ch.name, style:cellStyle(ow), onclick:(e) => cellClick(e, i, -1), oncontextmenu:e => e.preventDefault() }, portraitEl(ch, ow.length && S.slots[ow[0]].shiny), h('span', null, '🧬 ' + ch.name)), -1, i));
     }
     BASE_FORMS.forEach((i, fi) => {
@@ -393,6 +398,7 @@ function onMatchEnd() {
   else if (cfg.mode === 'classic') classicEnd(G.winner === 0);
   else if (cfg.mode === 'allstar') allstarEnd(G.winner === 0);
   else if (cfg.mode === 'bossrush') bossrushEnd(G.winner === 0);
+  else if (cfg.mode === 'ranked') rankedEnd(cfg, G.winner === 0);
 }
 
 // ---------------------------------------------------------------- ARCADE
