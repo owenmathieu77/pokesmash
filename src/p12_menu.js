@@ -16,18 +16,29 @@ function menuInit() {
   const pool = Object.keys(TAL_SIG_ID).filter(id => CHAR_BY_ID[id] !== undefined).sort(() => Math.random() - .5).slice(0, QUAL ? 7 : 4);
   MENU.parade = pool.map((id, i) => { const ci = CHAR_BY_ID[id]; void loadSprites(CHARS[ci], false); return { ci, x:Math.random() * 1.2 - .1, dir:Math.random() < .5 ? 1 : -1, v:.035 + Math.random() * .03, ph:Math.random() * 3, lane:i % 3 }; });
 }
+// fond statique du menu (dégradé + vignette) dessiné une seule fois puis recopié : moins de travail par image
+const BGC = { w:0, h:0, base:null, vig:null };
+function menuBgCache(w, h) {
+  if (BGC.w === w && BGC.h === h) return BGC;
+  const base = document.createElement('canvas'); base.width = w; base.height = h; const g = base.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, w * .3, h); gr.addColorStop(0, '#0c1646'); gr.addColorStop(.55, '#1c3a9a'); gr.addColorStop(1, '#0a1238');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const vw = Math.ceil(w / 4), vh = Math.ceil(h / 4), vig = document.createElement('canvas'); vig.width = vw; vig.height = vh; const v = vig.getContext('2d');
+  const vg = v.createRadialGradient(vw / 2, vh / 2, h * .35 / 4, vw / 2, vh / 2, Math.max(w, h) / 4 * .75); vg.addColorStop(0, 'rgba(0,0,10,0)'); vg.addColorStop(1, 'rgba(0,0,10,.55)');
+  v.fillStyle = vg; v.fillRect(0, 0, vw, vh);
+  return Object.assign(BGC, { w, h, base, vig });
+}
 function drawBrawlBg(t, dt) {
   menuInit();
   const md = dt === undefined ? fdt : dt;
-  const w = W, h = H;
-  const g = ctx.createLinearGradient(0, 0, w * .3, h); g.addColorStop(0, '#0c1646'); g.addColorStop(.55, '#1c3a9a'); g.addColorStop(1, '#0a1238');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  const w = W, h = H, C = menuBgCache(w, h);
+  ctx.drawImage(C.base, 0, 0);
   // rayons tournants autour du logo
   const cx = w * .27, cy = h * .42; ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * .06);
   for (let i = 0; i < 18; i++) { ctx.rotate(Math.PI * 2 / 18); ctx.fillStyle = i % 2 ? 'rgba(120,170,255,.07)' : 'rgba(255,255,255,.035)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.max(w, h) * 1.2, -h * .06); ctx.lineTo(Math.max(w, h) * 1.2, h * .06); ctx.fill(); }
   ctx.restore();
-  // halo pulsant
-  const pu = .5 + .5 * Math.sin(t * 1.4), rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, h * (.55 + .06 * pu)); rg.addColorStop(0, 'rgba(140,190,255,.38)'); rg.addColorStop(1, 'rgba(60,100,255,0)'); ctx.fillStyle = rg; ctx.fillRect(0, 0, w, h);
+  // halo pulsant (texture de halo pré-rendue, aucun dégradé créé par image)
+  const pu = .5 + .5 * Math.sin(t * 1.4); glow(cx, cy, h * (.55 + .06 * pu), 'rgba(140,190,255,.38)', 'rgba(60,100,255,0)');
   // bandes diagonales qui défilent
   ctx.save(); ctx.transform(1, 0, -.45, 1, 0, 0);
   for (let i = -2; i < 14; i++) { const x = ((i * w / 9 + t * 38) % (w * 1.6)) - w * .3; ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,.055)' : 'rgba(90,140,255,.05)'; ctx.fillRect(x + h * .45, 0, w / 22 * (1 + (i % 3)), h); }
@@ -55,14 +66,14 @@ function drawBrawlBg(t, dt) {
     const sp = spriteOf(CHARS[m.ci], false), an = sp && pickAnim(sp, ['Walk', 'Hop', 'Idle']); const y = base - m.lane * h * .028, x = m.x * w;
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y, 20 * sc / 2.6, 5, 0, 0, 7); ctx.fill();
     if (!an) continue;
-    const n = an.durs.length, total = an.durs.reduce((a, b) => a + b, 0) / 60 || 1; let tt = ((t + m.ph) % total) * 60, acc = 0, fi = 0;
+    const n = an.durs.length, total = animTotal(an); let tt = ((t + m.ph) % total) * 60, acc = 0, fi = 0;
     for (let i = 0; i < n; i++) { acc += an.durs[i]; if (tt < acc) { fi = i; break; } }
     const row = m.dir > 0 ? 2 : 6, an2 = an.anch && an.anch[row] && an.anch[row][fi], ok2 = an2 && an2.y > an.fh * .35, ax = ok2 ? an2.x : an.fw / 2, ay = ok2 ? an2.y : an.fh - 6;
     ctx.imageSmoothingEnabled = false; ctx.globalAlpha = .95;
     ctx.drawImage(an.img, fi * an.fw, row * an.fh, an.fw, an.fh, Math.round(x - ax * sc), Math.round(y - ay * sc), an.fw * sc, an.fh * sc); ctx.globalAlpha = 1;
   }
-  // vignette
-  const vg = ctx.createRadialGradient(w / 2, h / 2, h * .35, w / 2, h / 2, Math.max(w, h) * .75); vg.addColorStop(0, 'rgba(0,0,10,0)'); vg.addColorStop(1, 'rgba(0,0,10,.55)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
+  // vignette (cache basse résolution)
+  ctx.drawImage(C.vig, 0, 0, w, h);
 }
 
 // ---------------------------------------------------------------- éléments DOM
@@ -77,16 +88,17 @@ const bmEmblem = () => {
 const bmLogo = () => h('div', { class:'bm-logo' }, h('div', { class:'l1' }, ...'POKE'.split('').map((c, i) => h('span', { style:'--d:' + (i * 60) + 'ms' }, c))), h('div', { class:'l2' }, ...'SMASH'.split('').map((c, i) => h('span', { style:'--d:' + (320 + i * 60) + 'ms' }, c))));
 function bmSwipe() { const el = h('div', { class:'bm-swipe' }); document.body.appendChild(el); setTimeout(() => el.remove(), 650); }
 function bmGo(fn) {
-  const root = ui.querySelector('.bm'); bmWhoosh(false); bmSwipe();
+  const root = ui.querySelector('.bm'); if (root && root.classList.contains('out')) return;   // évite une double validation pendant la sortie
+  bmWhoosh(false); bmSwipe();
   if (root) root.classList.add('out');
-  setTimeout(fn, 240);
+  setTimeout(fn, 170);
 }
 function bmTile(i, o) {     // o : { icon, title, sub, color, fn }
   const b = h('button', { class:'bm-tile' + (o.title.indexOf('←') === 0 ? ' back' : ''), style:'--i:' + i + ';--c:' + o.color, onclick() { ensureAudio(); sfx('ui'); o.fn(); }, onmouseenter() { bmTick(); bmDesc(o); }, onfocus() { bmDesc(o); } },
     h('div', { class:'bm-in' }, h('div', { class:'bm-ic' }, o.icon), h('div', { class:'bm-tx' }, h('div', { class:'bm-t' }, o.title), h('div', { class:'bm-s' }, o.sub))), h('i', { class:'bm-shine' }));
   return b;
 }
-function bmDesc(o) { const d = ui.querySelector('.bm-desc'); if (d) { d.textContent = o.desc || o.sub || ''; d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); } }
+function bmDesc(o) { const d = ui.querySelector('.bm-desc'); if (!d) return; const txt = o.desc || o.sub || ''; if (d._txt === txt) return; d._txt = txt; d.textContent = txt; d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); }
 function bmView(title, tiles, opt) {
   G.scene = 'menu';
   const accl = h('div', { class:'accline' }, ACC.token && ACC.user ? '☁️ ' + ACC.user + (ACC.ok ? ' · synchronisé' : ' · synchronisation en attente') : 'Non connecté · progression sur cet appareil');

@@ -13,6 +13,7 @@ function h(tag, attrs, ...kids) {
 function show(overlay, ...kids) {
   ui.innerHTML = ''; ui.className = overlay ? 'overlay' : '';
   kids.flat().forEach(k => { if (k) ui.appendChild(k); });
+  if (typeof navAutoFocus === 'function') navAutoFocus();     // focus immédiat : la manette et le clavier sont prêts sans bouger le stick
 }
 function hideUI() { ui.innerHTML = ''; ui.className = 'hidden'; }
 const btn = (label, fn, cls) => h('button', { class:'btn ' + (cls || ''), onclick:() => { ensureAudio(); sfx('ui'); fn(); } }, label);

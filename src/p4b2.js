@@ -120,11 +120,15 @@ THEMES.haunted = {
 };
 
 // ================================================================ répartiteurs
+let _bgKey = '', _bgGrad = null;
 function drawBackground(def, t) {
   const bg = def ? def.bg : ['#182a5a', '#3a2f6e', '#1a1330'];
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, bg[0]); g.addColorStop(.6, bg[1]); g.addColorStop(1, bg[2]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const key = bg.join('|');
+  if (key !== _bgKey || !_bgGrad) {                         // dégradé de fond créé une fois par décor
+    _bgKey = key; _bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    _bgGrad.addColorStop(0, bg[0]); _bgGrad.addColorStop(.6, bg[1]); _bgGrad.addColorStop(1, bg[2]);
+  }
+  ctx.fillStyle = _bgGrad; ctx.fillRect(0, 0, W, H);
   if (!def) { stars(60, t, .8); return; }
   const th = THEMES[def.theme]; if (th) th.bg(def, t);
 }

@@ -67,8 +67,10 @@ function musicSet(theme) {
     while (MUS.nextT < AC.currentTime + .15) { MUS.cur += (MUS.intensity - MUS.cur) * .5; musStep(MUS.step, MUS.nextT); MUS.nextT += 60 / th.bpm / 4; MUS.step++; }
   }, 30);
 }
-function musicTick() {                                   // appelée à chaque image : choisit le thème et l'intensité
+let _musTickT = 0;
+function musicTick() {                                   // choisit le thème et l'intensité (vérifié 5 fois par seconde, pas à chaque image)
   if (!AC) return;
+  const nowM = performance.now(); if (nowM - _musTickT < 180) return; _musTickT = nowM;
   let th = 'menu', I = 0;
   if (G.scene === 'fight' || G.scene === 'over' || G.scene === 'replay') {
     th = G.stage && MTHEMES[G.stage.theme] ? G.stage.theme : 'menu';

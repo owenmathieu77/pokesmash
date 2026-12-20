@@ -72,7 +72,8 @@ function handsAttach() {
   if (!HS.raf) { HS.last = performance.now(); HS.raf = requestAnimationFrame(handLoop); }
 }
 function tokenAnchors() {                                              // place chaque jeton sur la case de son Pokémon
-  const g = document.querySelector('.sel-grid'); if (!g) return; const gr = g.getBoundingClientRect(), seen = {}, rects = new Map();
+  // deux passes : toutes les lectures de position d'abord, puis les écritures de style (évite un recalcul de mise en page par jeton)
+  const g = document.querySelector('.sel-grid'); if (!g) return; const gr = g.getBoundingClientRect(), seen = {}, rects = new Map(), out = [];
   for (const t of document.querySelectorAll('.htoken')) {
     const k = +t.dataset.s, s = S.slots[k], H = HS.hands[k]; let x = -999, y = -999, vis = false, held = false;
     const hh = HS.hands.find(q => q && q.hold === k);
@@ -85,6 +86,9 @@ function tokenAnchors() {                                              // place 
         x = r.left + 15 + (seen[key] - 1) * 18; y = r.top + 15; vis = r.top > gr.top - 4 && r.bottom < gr.bottom + 4;
       }
     }
+    out.push([t, x, y, vis, held]);
+  }
+  for (const [t, x, y, vis, held] of out) {
     if (t._held !== held) { t._held = held; t.classList.toggle('held', held); }
     if (t._tx !== x || t._ty !== y || t._vis !== vis) {
       t._tx = x; t._ty = y; t._vis = vis;
